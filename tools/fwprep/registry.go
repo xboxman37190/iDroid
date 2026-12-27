@@ -336,6 +336,24 @@ var duoFills = map[string][]byte{
 	"board-id":                u32(0x0E),
 }
 
+// And on the other iPhones, by model: the chip and board (ipsw.me's cpid and bdid).
+var phoneFills = map[string]map[string][]byte{
+	"iPhone17,3": { // iPhone 16 (D47AP, T8140)
+		"serial-number":           []byte("F2LXJ0NN0D47\x00"),
+		"mlb-serial-number":       []byte("C07D47000000000AB\x00"),
+		"regulatory-model-number": []byte("A3287\x00"),
+		"chip-id":                 u32(0x8140),
+		"board-id":                u32(0x08),
+	},
+	"iPhone19,2": { // iPhone 18 Pro (V63AP, T8160)
+		"serial-number":           []byte("F2LXJ0NN0V63\x00"),
+		"mlb-serial-number":       []byte("C07V63000000000AB\x00"),
+		"regulatory-model-number": []byte("A3714\x00"),
+		"chip-id":                 u32(0x8160),
+		"board-id":                u32(0x0A),
+	},
+}
+
 var deviceFills map[string][]byte
 var deviceAdded map[string][]kv
 
@@ -490,6 +508,9 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	}
 	if cstr(m) == duoDevice {
 		deviceFills = duoFills
+	}
+	if f, ok := phoneFills[cstr(m)]; ok {
+		deviceFills = f
 	}
 	// This installation's own identity, over the device's fills (applyIdentityFills copies them).
 	if devID != nil {
@@ -695,7 +716,7 @@ func buildRegistryWithIdentity(dt *dtNode, camera bool, devID *deviceIdentity) *
 	// display-subsystem and ext-display-subsystem nodes and, in each process that asks for the
 	// main display (SpringBoard, backboardd, ...), waits until as many framebuffers are
 	// published or a timeout passes: on a Duo the pipe made the Home Screen come about 20 s later.
-	if tv || cstr(m) == duoDevice {
+	if _, phone := phoneFills[cstr(m)]; phone || tv || cstr(m) == duoDevice {
 		drop(tree, "dispext0")
 	}
 	if find(tree, "disp0") == nil && tv {

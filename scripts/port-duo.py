@@ -9,7 +9,7 @@ Prints names, sizes, addresses and versions only: nothing of the firmware itself
 """
 import bisect, json, os, plistlib, struct, subprocess, sys, urllib.request, zlib
 
-BOARD = "v68ap"
+BOARD = os.environ.get("BOARD", "v68ap")
 # kernel/loader.cpp's for 24B91034: seconds a tick, then ticks a second.
 KNOWN = ([0x19EBBDFC0, 0x1B1DBCC40, 0x1BFD8E548, 0x205AC1410, 0x20C5CA300, 0x2249F66D8, 0x22A348368,
           0x22A6CE2C8, 0x22A7A4540, 0x249DD75E0, 0x26793B8A0, 0x2C484B720],

@@ -411,8 +411,11 @@ struct IdleExitPolicy {
   int64_t min_idle_ns = 0;  // minimum clean-idle age (doubled when kDefer/kDeferAlways)
   int budget = 0;           // per-tick cap, independent of orig_budget and swap_budget
 };
+// `lean` (--lean-memory, a phone with little RAM for this system): idle programs end as soon as
+// XNU calls them idle, from soon after the boot, instead of after minutes.
 IdleExitPolicy idle_exit_policy(int64_t uptime_ns, int64_t hidden_for_ns, int live_procs,
-                                bool is_mac);
+                                bool is_mac, bool lean = false);
+extern bool g_lean_memory;
 bool is_reapable_idle_exit(const char* path, const DirtyState& dirty, const MemoryStatus& memstat,
                            int64_t now_ns, int64_t min_idle_ns, bool allow_early_appex = true);
 // True when a RunningBoard-managed .appex extension (which does not use DirtyState::kIdleExit)

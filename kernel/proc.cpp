@@ -2202,12 +2202,22 @@ bool is_early_shed_idle_daemon(const char* path, const DirtyState& dirty, int64_
   return gp.starts_with("/usr/libexec/") || gp.starts_with("/System/Library/");
 }
 
+bool g_lean_memory = false;
+
 IdleExitPolicy idle_exit_policy(int64_t uptime_ns, int64_t hidden_for_ns, int live_procs,
-                                bool is_mac) {
+                                bool is_mac, bool lean) {
   IdleExitPolicy p{};
   // XNU disables the long-idle reaper on macOS (MEMORYSTATUS_REAPER_ENABLED_DEFAULT = FALSE).
   if (is_mac) return p;
   constexpr int64_t kSec = 1000000000LL;
+  // An iPhone Duo starts some 290 programs, 70 of them widget and wallpaper extensions run once
+  // for their descriptions: 7 GB in all, 2 GB of it the extensions'.
+  if (lean) {
+    if (uptime_ns < 25 * kSec || live_procs <= 60) return p;
+    p.min_idle_ns = DirtyState::kIdleAfterNs;
+    p.budget = 8;
+    return p;
+  }
   // Let boot and initial migrations settle before proactive idle-exit begins.
   if (uptime_ns < 90 * kSec) return p;
   // XNU's long-idle reaper defaults to 300 s (MEMORYSTATUS_REAPER_MIN_AGE_SECS_DEFAULT) below
@@ -2602,7 +2612,7 @@ void shed_under_pressure() {
                               ? swap_pressure_policy(total_kb, avail_kb, swap_total_kb, swap_free_kb,
                                                      hidden_for, is_mac, live_procs)
                               : SwapPressurePolicy{};
-  const IdleExitPolicy iep = idle_exit_policy(uptime_ns, hidden_for, live_procs, is_mac);
+  const IdleExitPolicy iep = idle_exit_policy(uptime_ns, hidden_for, live_procs, is_mac, g_lean_memory);
   const int orig_budget = shed_budget(total_kb, avail_kb, swap_total_kb, swap_free_kb, early_appex);
   const int swap_tier0_cap =
       (sp.shed_idle_daemons && early_appex > sp.early_appex_limit)
