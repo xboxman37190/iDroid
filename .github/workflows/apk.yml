@@ -73,9 +73,9 @@ jobs:
             scripts/test-ftvc.sh tests/host/FtvcEncoderTest.m tests/host/ftvctimingtest.c \
             scripts/build-gpu.sh gpu/env.sh gpu/sources.lock gpu/patches/reims-vgpu gpu/bundle)
           [ -n "$INPUTS" ]
-          # A fork's parts are upstream's APK's (ios-upstream): "-up3" since that job takes the
+          # A fork's parts are upstream's APK's (ios-upstream): "-up4" since that job takes the
           # pkgclient, the Mac's input daemon and the gamepad plug-in too, so older kept ones go.
-          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)${{ github.repository != 'tiann/iDroid' && '-up3' || '' }}" >> "$GITHUB_OUTPUT"
+          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)${{ github.repository != 'tiann/iDroid' && '-up4' || '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         id: kept
         with:
@@ -155,6 +155,12 @@ jobs:
       - name: Upstream's APK
         run: |
           curl -fsSL --retry 3 -o upstream.apk "$IOS_APK"
+          # Only an APK signed by the project's own key: these programs go into this one.
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs upstream.apk > certs.txt
+          grep -q 'certificate SHA-256 digest: dbd0325a75485abfb049b96ae0d2526fc65a968a73f1deec6d1bc7631d055a79$' certs.txt ||
+            { cat certs.txt; echo "::error::the upstream APK is not signed by the project's key"; exit 1; }
+          sha256sum upstream.apk
           mkdir up && (cd up && unzip -q ../upstream.apk 'assets/*')
           ls -R up/assets | head -50
       - name: Pack
@@ -240,6 +246,10 @@ jobs:
         with:
           path: build/ios
           key: ${{ needs.ios-kept.outputs.key }}
+
+      # The binary libraries committed in app/libs are the ones their authors published.
+      - name: Java libraries against Maven's
+        run: python3 -I scripts/check-libs.py
 
       # A fork copied without its tags has no version to name the app by (scripts/build-apk.sh).
       - name: Upstream's tags
