@@ -73,9 +73,9 @@ jobs:
             scripts/test-ftvc.sh tests/host/FtvcEncoderTest.m tests/host/ftvctimingtest.c \
             scripts/build-gpu.sh gpu/env.sh gpu/sources.lock gpu/patches/reims-vgpu gpu/bundle)
           [ -n "$INPUTS" ]
-          # A fork's parts are upstream's APK's (ios-upstream): "-up4" since that job takes the
+          # A fork's parts are upstream's APK's (ios-upstream): "-up5" since that job takes the
           # pkgclient, the Mac's input daemon and the gamepad plug-in too, so older kept ones go.
-          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)${{ github.repository != 'tiann/iDroid' && '-up4' || '' }}" >> "$GITHUB_OUTPUT"
+          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)${{ github.repository != 'tiann/iDroid' && '-up5' || '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         id: kept
         with:
@@ -172,10 +172,11 @@ jobs:
           cp $A/camera/ISP.mediacapture $A/daemons/idroid-camera-zoom.dylib $B/camera/
           cp $A/airplay/H264H7.videoencoder $B/guest-airplay/
           cp $A/cellular/idroid-cellular $B/guest-cellular/
+          cp $A/daemons-mac/idroid-location $B/guest-location/idroid-location-mac
           cp -R $A/native-clock-phone $A/native-clock-watch $B/guest-stopwatch/
           cp -R $A/audio/iDroidAudio.driver $B/guest-audio/
           cp -R $A/audio-mac/iDroidAudio.driver $B/guest-audio-mac/
-          cp $A/daemons/idroid-installd $A/daemons/idroid-pkgclient $A/daemons/idroid-map-snapshot.dylib \
+          cp $A/daemons/idroid-installd $A/daemons/idroid-map-snapshot.dylib \
             $A/daemons/idroid-sensors.dylib $A/daemons/idroid-airdrop.dylib \
             $A/daemons/idroid-status-bar.dylib $A/daemons-mac/idroid-mac-input $B/guest-installer/
           cp -R $A/gamepad/GamepadOutput.plugin $B/guest-gamepad/
@@ -188,7 +189,7 @@ jobs:
           cp -R $A/gpu-mac/reims-graphics.bundle $B/gpu/bundle-mac/
           # An APK keeps no modes: the programs are executable again.
           chmod -R u+rwX,go+rX $B
-          chmod 755 $B/guest-installer/idroid-* $B/guest-dns/idroid-dns* $B/guest-location/idroid-location \
+          chmod 755 $B/guest-installer/idroid-* $B/guest-dns/idroid-dns* $B/guest-location/idroid-location $B/guest-location/idroid-location-mac \
             $B/guest-cellular/idroid-cellular $B/guest-airplay/H264H7.videoencoder \
             $B/guest-audio/iDroidAudio.driver/iDroidAudio \
             $B/guest-audio-mac/iDroidAudio.driver/Contents/MacOS/iDroidAudio \
