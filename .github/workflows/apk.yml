@@ -241,6 +241,11 @@ jobs:
           path: build/ios
           key: ${{ needs.ios-kept.outputs.key }}
 
+      # A fork copied without its tags has no version to name the app by (scripts/build-apk.sh).
+      - name: Upstream's tags
+        if: github.repository != 'tiann/iDroid'
+        run: git fetch -q --force https://github.com/tiann/iDroid.git 'refs/tags/v*:refs/tags/v*'
+
       - name: Toolchains
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
