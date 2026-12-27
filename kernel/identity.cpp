@@ -155,7 +155,7 @@ bool sync_mobilegestalt_mode(const char* root, unsigned width, unsigned height, 
 static bool configure_pad_display(const char* spec) {
   unsigned w, h;
   if (sscanf(spec, "%4ux%4u@2", &w, &h) != 2) return false;
-  if (w % 4 || h % 4 || w < 1280 || w > 1668 || h * 100 < w * 124 || h * 100 > w * 181) return false;
+  if (w % 4 || h % 4 || w < 1280 || w > 2048 || h * 100 < w * 124 || h * 100 > w * 181) return false;
   char mode[32];
   snprintf(mode, sizeof mode, "%ux%u@2", w, h);
   if (strcmp(spec, mode)) return false;
