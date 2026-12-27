@@ -54,6 +54,8 @@ var cpuSubtypes = map[string]int{"iPhone19,4": 12, "iPhone19,2": 12}
 // model and the build, or the model alone.
 var kernVersions = map[string]string{
 	"iPhone19,4 24C101": "Darwin Kernel Version 27.3.0: Sat Nov 14 17:38:01 PST 2026; root:xnu-13432.62.1~10/RELEASE_ARM64_T8160",
+	"iPhone17,3":        "Darwin Kernel Version 27.3.0: Sat Nov 14 17:37:31 PST 2026; root:xnu-13432.62.1~10/RELEASE_ARM64_T8140",
+	"iPhone19,2":        "Darwin Kernel Version 27.3.0: Sat Nov 14 17:38:01 PST 2026; root:xnu-13432.62.1~10/RELEASE_ARM64_T8160",
 	"iPhone19,4":        "Darwin Kernel Version 27.2.0: Tue Oct 13 23:50:12 PDT 2026; root:xnu-13432.52.2~7/RELEASE_ARM64_T8160",
 }
 

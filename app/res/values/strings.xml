@@ -452,6 +452,10 @@
     <string name="ipa_ask_title">Install in iOS?</string>
     <string name="ipa_ask_message">%1$s\n\nInstall only files you asked for and trust.</string>
     <string name="ipa_ask_install">Install</string>
+    <string name="phone_any_shape">Fit this screen, whatever its shape</string>
+    <string name="phone_any_shape_detail">iOS takes the shape of the screen in use as it starts: a tall phone, a foldable or a tablet. Off keeps the iPhone\'s shape</string>
+    <string name="lean_memory">Save memory</string>
+    <string name="lean_memory_detail">Ends widgets, wallpapers and services iOS has set aside sooner. Recommended with 12 GB of memory or less. Takes effect at the next start</string>
     <string name="duo_fill">Fill the screen</string>
-    <string name="duo_fill_detail">Stretches the picture a little in place of black bars. Off keeps iPhone Duo\'s exact shape.</string>
+    <string name="duo_fill_detail">Stretches the picture a little in place of black bars. Off keeps the iPhone\'s exact shape.</string>
 </resources>

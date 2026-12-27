@@ -7,12 +7,16 @@ final class PhoneDisplay {
     static final String PIXEL_PERFECT = "pixel-perfect", IMMERSIVE = "immersive";
     static final float TALL_MAX = 5f / 2;
     static final int AUTO = -1, IPHONE_14 = -2;
+    /** Whether iOS takes this screen's shape whatever it is, a foldable's or a tablet's too. */
+    static final String ANY_SHAPE = "any-shape";
+    /** The widest shape iOS is given (5:4); kernel/identity.cpp takes no wider one. */
+    static final float WIDE_MAX = 5f / 4;
     // 360 pt at 3x is 1080 pixels wide: on the many 1080 x 2340 (19.5:9) phones, such as the
     // Galaxy A56, the tall-screen height below makes it exactly the panel's resolution, so iOS
     // draws no more pixels than the screen has. kernel/identity.cpp accepts the same widths.
-    static final int[] WIDTHS = {320, 346, 360, 390, 406, 460, 520};
+    static final int[] WIDTHS = {320, 346, 360, 390, 406, 460, 520, 560};
     private final int shortSide, longSide, usableHeight;
-    private final boolean fillTall;
+    private final boolean fillTall, any;
     final int requestedWidth, points, quality, scale, width, height;
 
     PhoneDisplay(int requested, int quality) {
@@ -33,6 +37,13 @@ final class PhoneDisplay {
 
     PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide,
                  int navigation, boolean fillTall) {
+        this(requested, quality, saving, shortSide, longSide, navigation, fillTall, false);
+    }
+
+    PhoneDisplay(int requested, int quality, boolean saving, int shortSide, int longSide,
+                 int navigation, boolean immersive, boolean any) {
+        this.any = any;
+        boolean fillTall = immersive || any;
         this.shortSide = shortSide;
         this.longSide = longSide;
         this.fillTall = fillTall;
@@ -51,7 +62,8 @@ final class PhoneDisplay {
             points = 390;
         } else if (requested == AUTO) {
             requestedWidth = AUTO;
-            points = autoPoints(shortSide, longSide, scale, fillTall);
+            points = any && wide(shortSide, longSide) ? widePoints(shortSide, longSide)
+                    : autoPoints(shortSide, longSide, scale, fillTall);
         } else {
             int valid = 390;
             for (int w : WIDTHS) if (w == requested) valid = w;
@@ -63,10 +75,26 @@ final class PhoneDisplay {
         // Extend the iPhone layout on tall phones, up to 22.5:9 when Immersive is on.
         // Keep the stock layout on tablets, foldable inner displays and unusually long screens.
         float ratio = shortSide > 0 ? (float) usableHeight / shortSide : 0;
-        if (fillTall && ratio > 21f / 9) ratio = Math.min(ratio, TALL_MAX);
+        if (any && ratio > 0 && ratio < 844f / 390) ratio = Math.max(ratio, WIDE_MAX);
+        else if (fillTall && ratio > 21f / 9) ratio = Math.min(ratio, TALL_MAX);
         else if (ratio < 844f / 390 || ratio > 21f / 9) ratio = 844f / 390;
         // The iPhone 14 preset stays 390 × 844 pt even when Immersive would extend the layout.
         height = (requested == IPHONE_14 ? 844 : 2 * Math.round(points * ratio / 2)) * scale;
+    }
+
+    /** Whether a screen is wider than an iPhone's: an older phone's, a foldable's or a tablet's. */
+    private static boolean wide(int shortSide, int longSide) {
+        return shortSide > 0 && longSide < shortSide * (844f / 390);
+    }
+
+    /**
+     * The width in points for such a screen: the least that leaves the Home Screen the height its
+     * six rows, Search and Dock take. With less, icons go over the names above them.
+     */
+    private static int widePoints(int shortSide, int longSide) {
+        float ratio = Math.max((float) longSide / shortSide, WIDE_MAX);
+        for (int w : WIDTHS) if (w >= 390 && w * ratio >= 690) return w;
+        return WIDTHS[WIDTHS.length - 1];
     }
 
     /** How an Auto width choice relates to the host panel's physical dimensions. */
@@ -216,6 +244,10 @@ final class PhoneDisplay {
                 candidate = new PhoneDisplay(w, s, false, shortSide, longSide, 0, true);
                 if (candidate.spec().equals(found.spec)) return candidate;
             }
+            if (any) {
+                candidate = new PhoneDisplay(w, s, false, shortSide, longSide, longSide - usableHeight, true, true);
+                if (candidate.spec().equals(found.spec)) return candidate;
+            }
             if (usableHeight != longSide) {
                 candidate = new PhoneDisplay(w, s, false, shortSide, longSide, longSide - usableHeight);
                 if (candidate.spec().equals(found.spec)) return candidate;
@@ -251,6 +283,7 @@ final class PhoneDisplay {
      * taller than the available area above the navigation bar.
      */
     AutoFit autoFit() {
+        if (any && wide(shortSide, longSide)) return nativeFit() ? AutoFit.NATIVE : AutoFit.FITS;
         if (!phoneAspect(shortSide, longSide, fillTall)) return AutoFit.FALLBACK;
         if (nativeFit()) return AutoFit.NATIVE;
         if (shortSide > 0 && usableHeight > 0 && width <= shortSide && height <= usableHeight) {

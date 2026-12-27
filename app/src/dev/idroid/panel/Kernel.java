@@ -32,6 +32,16 @@ final class Kernel {
      * (also its idle pill): --dynamic-island's mode.
      */
     static final String DYNAMIC_ISLAND = "dynamic_island_mode";
+    /** Whether iOS ends what it has suspended sooner (--lean-memory); not chosen, by this device's memory. */
+    static final String LEAN_MEMORY = "lean-memory";
+
+    static boolean leanMemory(Context c) {
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        c.getSystemService(android.app.ActivityManager.class).getMemoryInfo(m);
+        return c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                .getBoolean(LEAN_MEMORY, m.totalMem < 13_000_000_000L);
+    }
+
     private static final String DEFAULT_PAD_SERIAL = "F2LXJ0NN0J31";
     private static final String DEFAULT_MAC_SERIAL = "C02MAC00IDRD";
     private static final String DEVICE_IDENTITY_PATH = "private/var/db/idroid/device-identity";
@@ -225,10 +235,10 @@ final class Kernel {
                 && panelPrefs.getBoolean(PackageBootstrap.ENABLED + device.model, false);
         PhoneDisplay display = null, lighter = null;
         String macPanelSpec = null;
-        if (device == Device.PHONE) {
+        if (device.onePanel()) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
             int quality = prefs.getInt(PhoneDisplay.SCALE, 3);
-            int points = prefs.getInt(PhoneDisplay.WIDTH, 390);
+            int points = Device.requestedPoints(prefs);
             try {
                 display = Device.phoneDisplay(c, points, quality).effective(extra);
                 // Drawn on the CPU, every pixel is the processor's to draw and the link's to
@@ -301,7 +311,9 @@ final class Kernel {
             return State.FAILED;
         }
         cmd.addAll(gpu);
-        if (device == Device.PHONE) {
+        // iOS ends what it has suspended sooner where it leaves Android little (kernel/proc.cpp).
+        if (device.ios() && leanMemory(c)) cmd.add("--lean-memory");
+        if (device.onePanel()) {
             // The picture drawn on the CPU is the lighter one (Gpu.start gave a host for the
             // wallpapers the same). Use the resolved scale, including Battery Saver and
             // command-line overrides. A pre-upgrade installation may have an untracked cache
@@ -309,10 +321,11 @@ final class Kernel {
             if (cpuDisplay) display = lighter;
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
             int scale = display == null ? 3 : display.scale;
-            int previous = prefs.getInt("boot-scale", 0);
+            String bootScale = device == Device.PHONE ? "boot-scale" : "boot-scale-" + device.model;
+            int previous = prefs.getInt(bootScale, 0);
             if (previous != scale) {
                 if (PhoneDisplay.refreshScale(root, previous, scale))
-                    prefs.edit().putInt("boot-scale", scale).commit();
+                    prefs.edit().putInt(bootScale, scale).commit();
                 else Log.w(TAG, "could not refresh MobileGestalt scale");
             }
             if (display != null && !PhoneDisplay.overrides(extra)) {

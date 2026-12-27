@@ -73,6 +73,9 @@ var firmwares = map[string]firmwareSet{
 	duoDevice: {13445557143, "141-28898-100.dmg.aea", 9529458688, "141-28400-104.dmg.aea", 2415919104, "", 0, "DeviceTree.v68ap.im4p", 74522, "", 0},
 	// The iPhone Duo's iOS 27.3.1 (24C101), a device of its own to the app: Device.java's DUO_27_3.
 	duoDevice + "-24C101": {14257948877, "141-81758-105.dmg.aea", 9932111872, "141-80832-113.dmg.aea", 2483027968, "141-82350-115.dmg", 16777216, "DeviceTree.v68ap.im4p", 74633, "", 0},
+	// iPhone 16 (D47AP, T8140) and iPhone 18 Pro (V63AP, T8160): iOS 27.3.1 (24C101).
+	"iPhone17,3": {13110799186, "141-82370-106.dmg.aea", 9126805504, "141-81494-113.dmg.aea", 2483027968, "141-82350-115.dmg", 16777216, "DeviceTree.d47ap.im4p", 65019, "", 0},
+	"iPhone19,2": {14081075862, "141-81742-106.dmg.aea", 9797894144, "141-80755-113.dmg.aea", 2483027968, "141-82350-115.dmg", 16777216, "DeviceTree.v63ap.im4p", 69410, "", 0},
 	// HomeView: 27.3 (24V669), laid out as the watch's.
 	"HomeAccessory17,1": {8534079936, "141-74088-081.dmg.aea", 7449083904, "", 0, "", 0, "DeviceTree.j490ap.im4p", 48817, "", 0},
 	// Apple TV 4K (3rd generation): tvOS 27.3 (24K312).

@@ -41,7 +41,7 @@ using namespace idroid;
 static int failures;
 
 // PhoneDisplay.WIDTHS, in app/src/dev/idroid/panel/PhoneDisplay.java.
-static const int kWidths[] = {320, 346, 360, 390, 406, 460, 520};
+static const int kWidths[] = {320, 346, 360, 390, 406, 460, 520, 560};
 
 // The mode PhoneDisplay makes for these points and scale on a panel of shortSide x longSide
 // (0 x 0: no panel known), as its constructor works it out.
@@ -220,12 +220,16 @@ int main() {
     ++failures;
   }
 
+  // Any shape (PhoneDisplay.ANY_SHAPE): a Fold's screens, a tablet's, a 16:9 phone's, 5:4.
+  for (const char* m : {"1380x2178@3", "1680x2226@3", "1380x2208@3", "1170x2082@3", "1680x2100@3"}) expect(m, true);
+  expect("1560x1560@3", false);  // wider than 5:4
+
   // What PhoneDisplay never makes.
   expect("1080x2340@4", false);   // no 4x
   expect("1083x2340@3", false);   // not a width it offers
   expect("1110x2406@3", false);   // 370 pt: not offered
   expect("1080x2342@3", false);   // an odd height in points
-  expect("1080x2334@3", false);   // shorter than the stock aspect
+  expect("1080x1344@3", false);   // wider than 5:4
   expect("1080x2526@3", true);    // inside the 22.5:9 ceiling
   expect("1080x2700@3", true);    // 360 pt at the 22.5:9 ceiling
   expect("1080x2706@3", false);   // past the 22.5:9 ceiling

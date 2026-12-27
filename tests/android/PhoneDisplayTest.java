@@ -2,9 +2,25 @@
 package dev.idroid.panel;
 
 public final class PhoneDisplayTest {
+    /** With ANY_SHAPE iOS has the screen's shape: a Fold's two, a tablet's, an old phone's. */
+    private static void anyShape() {
+        Object[][] want = {{1248, 1972, "1380x2178@3"}, {1848, 2448, "1680x2226@3"}, {1600, 2560, "1380x2208@3"},
+                {1080, 1920, "1170x2082@3"}, {1080, 2340, "1080x2340@3"}, {1224, 2992, "1170x2862@3"},
+                {2000, 2000, "1680x2100@3"}};
+        for (Object[] w : want) {
+            PhoneDisplay d = new PhoneDisplay(PhoneDisplay.AUTO, 3, false, (Integer) w[0], (Integer) w[1], 0, false, true);
+            if (!d.spec().equals(w[2])) throw new AssertionError(w[0] + "x" + w[1] + " " + d.spec());
+            if (!d.effective(java.util.Arrays.asList("--phone-display", d.spec())).spec().equals(d.spec()))
+                throw new AssertionError("any shape override " + d.spec());
+        }
+        PhoneDisplay unknown = new PhoneDisplay(PhoneDisplay.AUTO, 3, false, 0, 0, 0, false, true);
+        if (!unknown.standard()) throw new AssertionError(unknown.spec());
+    }
+
     public static void main(String[] args) throws Exception {
         cameraHole();
         navigationBar();
+        anyShape();
         // A 1488 x 2266 panel fitted in a 2400 x 1080 view spans x = 378..2022.
         // With a portrait surface those edges must both fit inside its 1080 pixels.
         float shortAxis = PhoneDisplay.surfaceScale(2400, 1080);
@@ -159,7 +175,7 @@ public final class PhoneDisplayTest {
         if (new PhoneDisplay(360, 3).nativeFit()) throw new AssertionError("no panel, no native fit");
         // ikernel refuses a --phone-display width it does not know, and iOS does not boot: these
         // are the widths kernel/identity.cpp accepts and tests/host/identitytest.cpp checks.
-        if (!java.util.Arrays.equals(PhoneDisplay.WIDTHS, new int[] {320, 346, 360, 390, 406, 460, 520}))
+        if (!java.util.Arrays.equals(PhoneDisplay.WIDTHS, new int[] {320, 346, 360, 390, 406, 460, 520, 560}))
             throw new AssertionError("PhoneDisplay.WIDTHS changed: change kernel/identity.cpp too");
         checkNativeRim();
         PhoneDisplay stock = new PhoneDisplay(390, 3);
