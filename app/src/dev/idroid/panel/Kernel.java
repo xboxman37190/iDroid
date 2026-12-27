@@ -40,6 +40,9 @@ final class Kernel {
                 .getBoolean(LEAN_MEMORY, memory(c) < 13_000_000_000L);
     }
 
+    /** The iPad's --phone-display for this boot (PadDisplay); null for its firmware's own screen. */
+    static volatile String padDisplay;
+
     /** A device of 8 GB or less. */
     static final long LITTLE_MEMORY = 9_000_000_000L;
 
@@ -241,6 +244,10 @@ final class Kernel {
         boolean packagesSetting = !safe && device == Device.PHONE
                 && panelPrefs.getBoolean(PackageBootstrap.ENABLED + device.model, false);
         PhoneDisplay display = null, lighter = null;
+        // Once for the boot: the GPU's host and the guest must have the same one, and the screen
+        // in use can change between the two (a foldable's).
+        padDisplay = device == Device.PAD && !PhoneDisplay.overrides(extra) && !PhoneDisplay.panel(extra)
+                ? Device.padDisplay(c) : null;
         String macPanelSpec = null;
         if (device.onePanel()) {
             android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
@@ -321,12 +328,9 @@ final class Kernel {
         // iOS ends what it has suspended sooner where it leaves Android little (kernel/proc.cpp).
         if (device.ios() && leanMemory(c))
             cmd.add(memory(c) < LITTLE_MEMORY ? "--lean-memory-most" : "--lean-memory");
-        if (device == Device.PAD && !PhoneDisplay.overrides(extra) && !PhoneDisplay.panel(extra)) {
-            String padDisplay = Device.padDisplay(c);
-            if (padDisplay != null) {
-                cmd.add("--phone-display");
-                cmd.add(padDisplay);
-            }
+        if (padDisplay != null) {
+            cmd.add("--phone-display");
+            cmd.add(padDisplay);
         }
         if (device.onePanel()) {
             // The picture drawn on the CPU is the lighter one (Gpu.start gave a host for the

@@ -26,8 +26,9 @@ final class DuoDisplay {
      * one), in place of black bars. The panels iOS draws keep their sizes. In "panel".
      */
     static final String FILL = "duo-fill";
-    /** The most of the screen's height the bars may take for the picture to be stretched over them. */
-    static final float FILL_MOST = 0.12f;
+    /** The most of the screen's height the bars may take for the picture to be stretched over them:
+     *  a system started on one of a Galaxy Z Fold8's screens and shown on the other has 19 %. */
+    static final float FILL_MOST = 0.2f;
 
     static boolean fills(Context c) {
         return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(FILL, true);

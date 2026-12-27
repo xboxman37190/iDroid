@@ -256,8 +256,11 @@ final class Gpu {
                     // picture of whichever is shown, and the layer gives that its shape back (PanelView).
                     Collections.addAll(cmd, "--mode", DuoDisplay.INNER[0] + "x" + DuoDisplay.INNER[1]);
                 } else if (device != Device.WATCH) {
+                    String pad = Kernel.padDisplay;
                     int[] panel = panel(home);
-                    if (panel != null)
+                    if (device == Device.PAD && pad != null)
+                        Collections.addAll(cmd, "--mode", pad.substring(0, pad.indexOf('@')));
+                    else if (panel != null)
                         Collections.addAll(cmd, "--mode", panel[0] + "x" + panel[1]);
                 }
                 // The GPU's clock up from the touch, whichever system runs (gpu_clock.hpp; an Adreno's
