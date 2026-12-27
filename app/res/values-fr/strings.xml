@@ -422,7 +422,7 @@
     <string name="lean_memory">Économiser la mémoire</string>
     <string name="lean_memory_detail">Ferme plus tôt les widgets, fonds d\'écran et services qu\'iOS a mis de côté. Conseillé avec 12 Go de mémoire ou moins. Prend effet au prochain démarrage</string>
     <string name="pad_light">Image allégée</string>
-    <string name="pad_light_detail">Dessine moins de pixels, à 60 Hz au plus : plus fluide sur une tablette au processeur modeste, un peu moins net</string>
+    <string name="pad_light_detail">À 60 Hz au plus, et sans plus de pixels qu\'il n\'en faut à iPadOS : plus fluide sur une tablette au processeur modeste</string>
     <string name="duo_fill">Remplir l\'écran</string>
     <string name="duo_fill_detail">Étire légèrement l\'image au lieu d\'afficher des bandes noires. Désactivé : proportions exactes de l\'iPhone.</string>
 </resources>

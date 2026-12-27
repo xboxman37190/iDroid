@@ -8,8 +8,11 @@ package dev.idroid.panel;
 final class PadDisplay {
     /** In PhoneDisplay's preferences: whether fewer pixels are drawn, for a slow GPU. */
     static final String LIGHT = "pad-light";
-    /** The iPad mini's width in points, the least iPadOS is made for; a little less still fits. */
-    static final int POINTS = 744, NATIVE_LEAST = 720, NATIVE_MOST = 834, LIGHT_POINTS = 640;
+    /**
+     * The iPad mini's width in points; the least that fits, and the least height: with less of
+     * either, the Home Screen's widgets go over each other and the icons (680x1088, 744x986).
+     */
+    static final int POINTS = 744, LEAST = 720, NATIVE_MOST = 834, LEAST_HEIGHT = 1072;
     /** kernel/identity.cpp takes no other shapes. */
     static final float WIDE = 1.25f, TALL = 1.8f;
 
@@ -21,8 +24,9 @@ final class PadDisplay {
         float ratio = Math.max(WIDE, Math.min(TALL, (float) longSide / shortSide));
         int points = shortSide / 2 & ~1;
         // A screen of an iPad's size gets a pixel for each of its own.
-        if (points < NATIVE_LEAST || points > NATIVE_MOST) points = POINTS;
-        if (light) points = LIGHT_POINTS;
+        if (points < LEAST || points > NATIVE_MOST) points = POINTS;
+        if (light) points = LEAST;
+        points = Math.max(points, 2 * (int) Math.ceil(LEAST_HEIGHT / ratio / 2));
         int height = 2 * Math.round(points * ratio / 2);
         return points * 2 + "x" + height * 2 + "@2";
     }
