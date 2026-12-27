@@ -44,48 +44,15 @@ jobs:
           scripts/build-fwprep.sh host
       - name: The new firmware
         run: python3 scripts/port-duo.py fetch "$NEW_URL" work/new
-      - name: Clock literals
-        run: |
-          mkdir -p work/old
-          python3 -c "
-          import importlib.util, subprocess, sys, os
-          src = open('scripts/port-duo.py').read().split('\nif sys.argv[1]')[0]
-          g = {}; exec(src, g)
-          u = os.environ['OLD_URL']; s, z = g['directory'](u); m = z['141-28400-104.dmg.aea']; at = g['data_at'](u, m)
-          subprocess.run(['curl','-fsS','--retry','5','-r',f'{at}-{at+m[2]-1}','-o','work/old/cryptex.dmg.aea',u], check=True)"
-          C=System/Library/Caches/com.apple.dyld
-          NEWC=work/new/$(python3 -c "import json;print(json.load(open('work/new/info.json'))['cryptex']['name'])")
-          build/host/fwprep extract work/old/cryptex.dmg.aea work/oldc $C | tail -1
-          rm -f work/old/cryptex.dmg.aea
-          build/host/fwprep extract "$NEWC" work/newc $C | tail -1
-          O=$(dirname "$(find work/oldc -name dyld_shared_cache_arm64e_x1 | head -1)"); N=$(dirname "$(find work/newc -name 'dyld_shared_cache_arm64e*' ! -name '*.*' | head -1)")
-          ls "$N" | head -3; ls "$N" | wc -l
-          python3 scripts/port-duo.py literals "$O" "$N" | tee work/literals.txt
-          rm -rf work/oldc work/newc; df -h /
       - name: Prepare it as the app does
         run: |
-          python3 - <<'P'
-          import json, re
-          i = json.load(open('work/new/info.json'))
-          a = i.get('app')
-          row = '\t"iPhone19,4-next": {%d, "%s", %d, "%s", %d, "%s", %d, "%s", %d, "", 0},\n' % (
-              i['ipswSize'], i['system']['name'], i['system']['size'], i['cryptex']['name'], i['cryptex']['size'],
-              a['name'] if a else '', a['size'] if a else 0, i['tree']['name'].split('/')[-1], i['tree']['size'])
-          print(row)
-          p = 'tools/fwprep/install.go'; s = open(p).read()
-          s = s.replace('var firmwares = map[string]firmwareSet{\n', 'var firmwares = map[string]firmwareSet{\n' + row, 1); open(p, 'w').write(s)
-          u = re.search(r'^uuid (\w+)', open('work/literals.txt').read(), re.M).group(1)
-          p = 'tools/fwprep/cache.go'; s = open(p).read()
-          s = s.replace('var patchesByCache = map[string][]codePatch{\n', 'var patchesByCache = map[string][]codePatch{\n\t"%s": nil,\n' % u, 1); open(p, 'w').write(s)
-          P
-          scripts/build-fwprep.sh host
           set -o pipefail
-          build/host/fwprep install -firmware work/new -root work/root -ikernel "$PWD/build/android/ikernel" -device iPhone19,4-next 2>&1 | grep -v '^progress ' | tail -60
+          build/host/fwprep install -firmware "$PWD/work/new" -root "$PWD/work/root" -ikernel "$PWD/build/android/ikernel" -device iPhone19,4-24C101 2>&1 | grep -v '^progress ' | tail -60
           df -h /
           cat work/root/System/Library/Caches/idroid/identity 2>/dev/null || find work/root/System/Library/Caches/idroid -maxdepth 1 | head
       - name: Start it
         run: |
-          (timeout -k 5 150 build/android/ikernel --root work/root --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
+          (timeout -k 5 150 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
           wc -l work/boot.log
           grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//' | sort | uniq -c | sort -rn | head -60
           echo "--- missing"

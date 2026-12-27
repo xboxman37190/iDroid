@@ -422,6 +422,11 @@ void set_counter_rate() {
         0x22A6CE2C8, 0x22A7A4540, 0x249DD75E0, 0x26793B8A0, 0x2C484B720},
        {0x19EBBDBC0, 0x1B1DBCAF0, 0x1BFD8E550, 0x205AC2070, 0x205C530C8, 0x20C5CA350, 0x2249F6218,
         0x22A3481A8, 0x22A6CE568, 0x2BE8594C8}},
+      {// And its iOS 27.3.1 (24C101; scripts/port-duo.py)
+       {0x19EECCB78, 0x1B22A0300, 0x1C1273608, 0x20728A9B0, 0x20DD2F300, 0x22750EBF8, 0x22CFFD858,
+        0x22D3832C8, 0x22D459540, 0x24DF5F360, 0x285F978A0, 0x2CA81E720},
+       {0x19EECC778, 0x1B22A01B0, 0x1C1273610, 0x20728B620, 0x20741D0C8, 0x20DD2F350, 0x22750E738,
+        0x22CFFD698, 0x22D383568, 0x2C47934C8}},
   };
   auto holds = [](uint64_t addr, double v) {
     return vm::range_in_guest(addr, sizeof v) && !vm::is_free(addr, sizeof v) &&

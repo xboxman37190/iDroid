@@ -251,7 +251,7 @@ final class Gpu {
                     Collections.addAll(cmd, "--mode", geom[0] + "x" + geom[1]);
                 } else if (drawn != null) {
                     Collections.addAll(cmd, "--mode", drawn.mode());
-                } else if (device == Device.DUO) {
+                } else if (device.duo()) {
                     // One window for its two panels, of the larger's size: the host fills it with the
                     // picture of whichever is shown, and the layer gives that its shape back (PanelView).
                     Collections.addAll(cmd, "--mode", DuoDisplay.INNER[0] + "x" + DuoDisplay.INNER[1]);

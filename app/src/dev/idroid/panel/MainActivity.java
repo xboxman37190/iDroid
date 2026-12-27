@@ -1338,7 +1338,7 @@ public class MainActivity extends Activity {
      * panel or the outer one by itself as the phone opens or closes.
      */
     private void followDuoFold() {
-        if (link == null || Device.current(this) != Device.DUO) return;
+        if (link == null || !Device.current(this).duo()) return;
         tellDuoHinge();
         link.retellQuarterTurns();
     }
@@ -1535,7 +1535,7 @@ public class MainActivity extends Activity {
         volumeHandler.removeCallbacks(stopLinkWhenLockSettles);  // back: the link stays
         linkRetiring = false;
         if (watch && panel != null && link != null) timerWake = new WatchTimerWake(this, panel, link);
-        if (Device.current(this) == Device.DUO) {
+        if (Device.current(this).duo()) {
             if (duoHinge == null) duoHinge = new DuoHinge(this, this::tellDuoHinge);
             duoHinge.start();
         }

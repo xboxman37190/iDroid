@@ -1807,7 +1807,7 @@ public final class SettingsActivity extends Activity {
                         prefs.edit().putBoolean(MainActivity.NAV_BAR, checked).apply();
                         button.post(this::render);
                     });
-            if (current == Device.DUO)
+            if (current.duo())
                 ui.switchRow(g, getString(R.string.duo_fill), getString(R.string.duo_fill_detail),
                         DuoDisplay.fills(this),
                         (button, checked) -> prefs.edit().putBoolean(DuoDisplay.FILL, checked).apply());

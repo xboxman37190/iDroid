@@ -48,8 +48,10 @@ var bootArgs = map[string]string{"iPhone19,4": "display-support=3"}
 var cpuSubtypes = map[string]int{"iPhone19,4": 12}
 
 // The kernel's version string of the firmwares whose kernel is not the phone's T8110 one
-// (kernel/identity.h has that as its default), from the kernelcache of the same IPSW.
+// (kernel/identity.h has that as its default), from the kernelcache of the same IPSW: by the
+// model and the build, or the model alone.
 var kernVersions = map[string]string{
+	"iPhone19,4 24C101": "Darwin Kernel Version 27.3.0: Sat Nov 14 17:38:01 PST 2026; root:xnu-13432.62.1~10/RELEASE_ARM64_T8160",
 	"iPhone19,4": "Darwin Kernel Version 27.2.0: Tue Oct 13 23:50:12 PDT 2026; root:xnu-13432.52.2~7/RELEASE_ARM64_T8160",
 }
 
@@ -97,7 +99,9 @@ func writeIdentity(dir string, dt *dtNode) error {
 	if p, ok := panels2[model]; ok {
 		lines = append(lines, fmt.Sprintf("panel2_width=%d", p[0]), fmt.Sprintf("panel2_height=%d", p[1]))
 	}
-	if v, ok := kernVersions[model]; ok {
+	if v, ok := kernVersions[model+" "+sv.ProductBuildVersion]; ok {
+		lines = append(lines, "kern_version="+v)
+	} else if v, ok := kernVersions[model]; ok {
 		lines = append(lines, "kern_version="+v)
 	}
 	if v, ok := cpuSubtypes[model]; ok {

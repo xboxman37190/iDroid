@@ -3502,6 +3502,13 @@ void swaps_blank(int display) {
   release_swaps(dropped);
 }
 
+// Whether the system is iOS 27.3 or a later 27, whose IOSurface numbers its methods as macOS 27.3's.
+bool ios_27_3() {
+  static const bool yes = identity::ios() && !strncmp(identity::get().os_version, "27.", 3) &&
+                          atoi(identity::get().os_version + 3) >= 3;
+  return yes;
+}
+
 // Which display a framebuffer service is: the second one's sits on the device tree's dispsec
 // (fwprep's registry names it so), the main one's on disp0.
 int display_of(int node) { return g_nodes[node].name == "dispsec" ? 1 : 0; }
@@ -7289,7 +7296,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       // The compositor queries IOSurface transaction lists four times a frame.
       // Together with the display's swaps that is 150 MB of log an hour at 120 Hz.
       const bool transaction_query = cls == "IOSurfaceRoot" &&
-                                     (selector == 58 || (selector == 61 && identity::mac()));
+                                     (selector == 58 || (selector == 61 && (identity::mac() || ios_27_3())));
       const bool frame_call = !log_on(Log::kTrap) &&
                               ((cls == "IOMobileFramebufferShim" && selector >= 4 && selector <= 6) ||
                                transaction_query);
@@ -7561,7 +7568,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
       } else if (cls == "IOSurfaceRoot") {
         if (transaction_query) {
           if (inband_out || ool_out) { out.ret = kIOReturnBadArgument; return true; }
-          selector = 58;  // macOS 27.3 uses 61 for the same scalar method.
+          selector = 58;  // macOS and iOS 27.3 use 61 for the same scalar method.
         }
         iosurface::Props props;
         bool have = selector == 0 && surface_props(inband, &props);
@@ -7686,7 +7693,8 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           // Before them the swap's timestamps, 8 bytes each from 0, as the framework's
           // IOMobileFramebufferSwapSetTimestamps leaves them by their type (1 first): mach
           // continuous times. The first is the presentation time the compositor asks for
-          // (measured in the 27.2.1 layout; none is taken from the shifted one).
+          // (measured in the 27.2.1 layout; an iPhone's 27.3 keeps the state's first 0xa0 bytes,
+          // and a time that is no refresh's near the swap is passed over: show_swaps).
           uint32_t ids[5];
           memcpy(ids, inband.data() + 0x98 + delta, sizeof ids);
           uint64_t stamps[7];
@@ -7717,7 +7725,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           const bool cursor_only = active_mask == kCursorLayer;
           Swap swap;
           swap.id = ids[0];
-          swap.requested = delta ? 0 : stamps[0];
+          swap.requested = delta && !identity::phone() ? 0 : stamps[0];
           swap.display = display;
           if (log_on(Log::kMissing) && !said_before(0xD15900000ull | (static_cast<uint64_t>(display) << 4)))
             logf("framebuffer: first swap on display %d (%ux%u), surfaces %u %u %u %u", display, pw, ph, ids[1], ids[2],

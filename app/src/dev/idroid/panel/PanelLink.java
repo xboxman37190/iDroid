@@ -197,7 +197,7 @@ final class PanelLink {
     /** Syncs iOS's device orientation sensor with Android's display rotation (0..3). */
     void setDisplayQuarterTurns(int quarterTurns) {
         displayQuarterTurns = quarterTurns & 3;
-        if (Device.current(context) == Device.DUO) {
+        if (Device.current(context).duo()) {
             // An iPhone Duo's turn goes with the screen in use: as the foldable moves to the other
             // screen, the display's rotation and the screen in use change one after the other,
             // and between them a turn neither screen is at. The turn is told once both settle.
@@ -218,7 +218,7 @@ final class PanelLink {
 
     /** The device's turn iOS is told for the screen's: an iPhone Duo's panels are not both upright (DuoDisplay). */
     private int told(int quarterTurns) {
-        return Device.current(context) == Device.DUO ? DuoDisplay.deviceTurns(context, quarterTurns) : quarterTurns;
+        return Device.current(context).duo() ? DuoDisplay.deviceTurns(context, quarterTurns) : quarterTurns;
     }
 
     /** Tells iOS the device's turn again, where the screen's means another now (an iPhone Duo opened or closed). */

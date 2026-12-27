@@ -1075,6 +1075,8 @@ var patchesByCache = map[string][]codePatch{
 	"5d2c3c24243038ad87c8de1e45cab89c": watchCodePatches,
 	"c208f2eb29b03d9eba5645fd90e37b16": macCodePatches,
 	"fc6d6d5139133c879f9daff2afe3e936": duoCodePatches,
+	// iPhone19,4 24C101: drawn with a GPU only, for which the Duo's other patches are undone.
+	"48c23a2030933ddd8e01c3c99e2a9934": nil,
 }
 
 // Caches whose own patches are CPU-only GPU disables that ikernel restores when a GPU is

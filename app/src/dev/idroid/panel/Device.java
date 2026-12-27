@@ -45,6 +45,20 @@ enum Device {
             new long[] {74466L, 2415919104L, 9529458688L},
             new long[] {16_500_000_000L, 6_400_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
             55_000_000_000L, 1398f / 2034f, 1398),
+    /**
+     * The same iPhone Duo on iOS 27.3.1, installed beside the other with apps and data of its own.
+     * Its model here is this app's and fwprep's name for the firmware (the system says iPhone19,4).
+     */
+    DUO_27_3("iPhone19,4-24C101", "iPhone Duo", "iPhone", "iOS", "27.3.1", "24C101", "duo-24C101",
+            "https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/"
+                    + "iPhone19,4_27.3.1_24C101_Restore.ipsw",
+            14257948877L,
+            new String[] {"Firmware/all_flash/DeviceTree.v68ap.im4p", "141-82350-115.dmg", "141-80832-113.dmg.aea",
+                    "141-81758-105.dmg.aea"},
+            // The tree inflates to 74633 bytes and the App cryptex to 16777216 bytes.
+            new long[] {74565L, 9162870L, 2483027968L, 9932111872L},
+            new long[] {17_200_000_000L, 6_600_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
+            58_000_000_000L, 1398f / 2034f, 1398),
     /** Apple Watch Series 9, 41 mm. Its firmware has no OS cryptex: the shared cache is on the System volume. */
     WATCH("Watch7,1", "Apple Watch Series 9", "Apple Watch", "watchOS", "27.2", "24S118", "watch",
             "https://updates.cdn-apple.com/2026FallFCS/fullrestores/142-48899/8300757E-0764-4393-ACB8-F3B486BF7D19/"
@@ -166,12 +180,17 @@ enum Device {
      * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
      */
     boolean ios() {
-        return this == PHONE || this == PAD || this == DUO;
+        return this == PHONE || this == PAD || duo();
     }
 
     /** Whether the device is an iPhone: the phone's own controls (quick actions, picture in picture). */
     boolean iphone() {
-        return this == PHONE || this == DUO;
+        return this == PHONE || duo();
+    }
+
+    /** Whether the device is an iPhone Duo, of either system. */
+    boolean duo() {
+        return this == DUO || this == DUO_27_3;
     }
 
     /** Whether the device runs tvOS, as an Apple TV and a HomeView do. */
@@ -219,7 +238,7 @@ enum Device {
      * from the nearest to it to the furthest.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, DUO, PAD, MAC, WATCH, TV, HOMEVIEW};
+        return new Device[] {PHONE, DUO_27_3, DUO, PAD, MAC, WATCH, TV, HOMEVIEW};
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */
