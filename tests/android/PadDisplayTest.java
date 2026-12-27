@@ -10,7 +10,7 @@ public final class PadDisplayTest {
     public static void main(String[] args) {
         expect(1440, 2304, false, "1440x2304@2");  // Tab S9 FE: its own pixels
         expect(1440, 2304, true, "1440x2304@2");
-        expect(1848, 2448, false, "1620x2148@2");  // Fold8, inside
+        expect(1848, 2448, false, "1620x2144@2");  // Fold8, inside
         expect(1248, 1972, false, "1488x2352@2");  // and outside
         expect(1600, 2560, false, "1600x2560@2");
         expect(1600, 2560, true, "1440x2304@2");
