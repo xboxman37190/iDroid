@@ -398,7 +398,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         menuBar = mac ? new MacMenuBar(device.home(context), slop, this::sendDirect) : null;
         touchMouse = mac ? new MacTouchMouse(slop, this::sendContacts) : null;
         duo = device.duo();
-        phoneDisplayPrefs = device == Device.PHONE
+        phoneDisplayPrefs = device.onePanel()
                 ? context.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE) : null;
         macTouchPrefs = mac ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
         padZoomPrefs = device == Device.PAD ? context.getSharedPreferences("panel", Context.MODE_PRIVATE) : null;
@@ -981,7 +981,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             w = frameWidth;
             h = frameHeight;
         } else if (!watch && !mac && zoomButton == null
-                && (Math.abs(width / displayAspect - height) <= (duo && DuoDisplay.fills(getContext())
+                && (Math.abs(width / displayAspect - height) <= ((duo || phoneDisplayPrefs != null) && DuoDisplay.fills(getContext())
                             ? height * DuoDisplay.FILL_MOST : width / (duo ? 80f : 320f))
                     || (aboveNavigationBar && PhoneDisplay.navigationSeam(width, height, w)))) {
             // A guest height rounded to an even point can leave a hairline at either edge. An

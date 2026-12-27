@@ -1620,9 +1620,9 @@ public final class SettingsActivity extends Activity {
         TextView phoneZoomDetail = null;
         PhoneDisplay phoneDisplay = null;
         LinearLayout g;
-        if (Device.current(this) == Device.PHONE) {
+        if (current.onePanel()) {
             android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
-            PhoneDisplay display = Device.phoneDisplay(this, prefs.getInt(PhoneDisplay.WIDTH, 390),
+            PhoneDisplay display = Device.phoneDisplay(this, Device.requestedPoints(prefs),
                     prefs.getInt(PhoneDisplay.SCALE, 3));
             phoneDisplay = display;
             LinearLayout screen = group(getString(R.string.phone_display));
@@ -1630,7 +1630,14 @@ public final class SettingsActivity extends Activity {
                     v -> chooseDisplay(prefs, display, true));
             row(screen, getString(R.string.phone_quality), qualityLabel(display),
                     v -> chooseDisplay(prefs, display, false));
-            ui.switchRow(screen, getString(R.string.phone_immersive),
+            ui.switchRow(screen, getString(R.string.phone_any_shape), getString(R.string.phone_any_shape_detail),
+                    Device.anyShape(prefs),
+                    (button, checked) -> {
+                        prefs.edit().putBoolean(PhoneDisplay.ANY_SHAPE, checked).apply();
+                        hint = getString(R.string.phone_next_boot);
+                        render();
+                    });
+            if (!Device.anyShape(prefs)) ui.switchRow(screen, getString(R.string.phone_immersive),
                     getString(R.string.phone_immersive_detail),
                     prefs.getBoolean(PhoneDisplay.IMMERSIVE, false),
                     (button, checked) -> {
@@ -1644,6 +1651,12 @@ public final class SettingsActivity extends Activity {
                     getString(R.string.phone_pixel_perfect_detail),
                     prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false),
                     (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PIXEL_PERFECT, checked).apply());
+        }
+        if (current.ios()) ui.switchRow(group(null), getString(R.string.lean_memory),
+                getString(R.string.lean_memory_detail), Kernel.leanMemory(this),
+                (button, checked) -> getSharedPreferences("panel", MODE_PRIVATE).edit()
+                        .putBoolean(Kernel.LEAN_MEMORY, checked).apply());
+        if (current == Device.PHONE) {
             android.content.SharedPreferences panelPrefs = getSharedPreferences("panel", MODE_PRIVATE);
             String islandLabel = getString(R.string.settings_dynamic_island);
             String[] islands = {getString(R.string.settings_dynamic_island_off),
@@ -1812,7 +1825,7 @@ public final class SettingsActivity extends Activity {
                         prefs.edit().putBoolean(MainActivity.NAV_BAR, checked).apply();
                         button.post(this::render);
                     });
-            if (current.duo())
+            if (current.duo() || current.onePanel())
                 ui.switchRow(g, getString(R.string.duo_fill), getString(R.string.duo_fill_detail),
                         DuoDisplay.fills(this),
                         (button, checked) -> prefs.edit().putBoolean(DuoDisplay.FILL, checked).apply());

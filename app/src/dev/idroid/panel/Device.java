@@ -59,6 +59,28 @@ enum Device {
             new long[] {74565L, 9162870L, 2483027968L, 9932111872L},
             new long[] {17_200_000_000L, 6_600_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
             58_000_000_000L, 1398f / 2034f, 1398),
+    /** iPhone 16 (D47AP, T8140) on iOS 27.3.1. */
+    IPHONE_16("iPhone17,3", "iPhone 16", "iPhone", "iOS", "27.3.1", "24C101", "iphone16",
+            "https://updates.cdn-apple.com/2026FallFCS/f39d41c2-0a48-433b-9ff1-03f92aac808d/"
+                    + "iPhone17,3_27.3.1_24C101_Restore.ipsw",
+            13110799186L,
+            new String[] {"Firmware/all_flash/DeviceTree.d47ap.im4p", "141-82350-115.dmg", "141-81494-113.dmg.aea",
+                    "141-82370-106.dmg.aea"},
+            // The tree inflates to 65019 bytes and the App cryptex to 16777216 bytes.
+            new long[] {65022L, 9162870L, 2483027968L, 9126805504L},
+            new long[] {16_000_000_000L, 6_600_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
+            56_000_000_000L, 1179f / 2556f, 1179),
+    /** iPhone 18 Pro (V63AP, T8160, as the iPhone Duo's) on iOS 27.3.1, for arm64e_x1. */
+    IPHONE_18_PRO("iPhone19,2", "iPhone 18 Pro", "iPhone", "iOS", "27.3.1", "24C101", "iphone18pro",
+            "https://updates.cdn-apple.com/2026FallFCS/0c005b40-e91c-4d78-a2d3-0f4a00b8c40e/"
+                    + "iPhone19,2,iPhone19,3,iPhone19,7_27.3.1_24C101_Restore.ipsw",
+            14081075862L,
+            new String[] {"Firmware/all_flash/DeviceTree.v63ap.im4p", "141-82350-115.dmg", "141-80755-113.dmg.aea",
+                    "141-81742-106.dmg.aea"},
+            // The tree inflates to 69410 bytes and the App cryptex to 16777216 bytes.
+            new long[] {69350L, 9162870L, 2483027968L, 9797894144L},
+            new long[] {17_000_000_000L, 6_600_000_000L, 10_000_000L, 10_000_000L, 300_000_000L},
+            58_000_000_000L, 1206f / 2622f, 1206),
     /** Apple Watch Series 9, 41 mm. Its firmware has no OS cryptex: the shared cache is on the System volume. */
     WATCH("Watch7,1", "Apple Watch Series 9", "Apple Watch", "watchOS", "27.2", "24S118", "watch",
             "https://updates.cdn-apple.com/2026FallFCS/fullrestores/142-48899/8300757E-0764-4393-ACB8-F3B486BF7D19/"
@@ -180,12 +202,17 @@ enum Device {
      * of the App Store's kind, and room for iDroid's own daemons, which are built for it.
      */
     boolean ios() {
-        return this == PHONE || this == PAD || duo();
+        return this == PAD || iphone();
     }
 
     /** Whether the device is an iPhone: the phone's own controls (quick actions, picture in picture). */
     boolean iphone() {
-        return this == PHONE || duo();
+        return onePanel() || duo();
+    }
+
+    /** Whether the device is an iPhone of one panel, which can take this screen's shape (PhoneDisplay). */
+    boolean onePanel() {
+        return this == PHONE || this == IPHONE_16 || this == IPHONE_18_PRO;
     }
 
     /** Whether the device is an iPhone Duo, of either system. */
@@ -238,7 +265,7 @@ enum Device {
      * from the nearest to it to the furthest.
      */
     static Device[] listed() {
-        return new Device[] {PHONE, DUO_27_3, DUO, PAD, MAC, WATCH, TV, HOMEVIEW};
+        return new Device[] {PHONE, IPHONE_16, IPHONE_18_PRO, DUO_27_3, DUO, PAD, MAC, WATCH, TV, HOMEVIEW};
     }
 
     /** Whether this device's firmware is installed (Kernel.hasFirmware, for any device; makes no directory). */
@@ -264,6 +291,16 @@ enum Device {
         }
     }
 
+    /** Whether iOS takes this screen's shape (PhoneDisplay.ANY_SHAPE). */
+    static boolean anyShape(android.content.SharedPreferences prefs) {
+        return prefs.getBoolean(PhoneDisplay.ANY_SHAPE, true);
+    }
+
+    /** The width chosen in points; none chosen, the one that goes with this screen. */
+    static int requestedPoints(android.content.SharedPreferences prefs) {
+        return prefs.getInt(PhoneDisplay.WIDTH, anyShape(prefs) ? PhoneDisplay.AUTO : 390);
+    }
+
     /** Resolve the same physical panel for the settings preview and both guest renderers. */
     static PhoneDisplay phoneDisplay(Context c, int points, int quality) {
         android.hardware.display.DisplayManager dm = c.getSystemService(android.hardware.display.DisplayManager.class);
@@ -274,10 +311,10 @@ enum Device {
         android.os.PowerManager power = c.getSystemService(android.os.PowerManager.class);
         int longSide = Math.max(w, h);
         int navigation = mode == null ? 0 : navigationRoom(c, d, longSide);
-        boolean immersive = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE)
-                .getBoolean(PhoneDisplay.IMMERSIVE, false);
+        android.content.SharedPreferences prefs = c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE);
+        boolean immersive = prefs.getBoolean(PhoneDisplay.IMMERSIVE, false);
         return new PhoneDisplay(points, quality, power != null && power.isPowerSaveMode(),
-                Math.min(w, h), longSide, navigation, immersive);
+                Math.min(w, h), longSide, navigation, immersive, anyShape(prefs));
     }
 
     /** {@link PhoneDisplay#cameraHole} of this phone, for a picture that begins at the panel's top. */

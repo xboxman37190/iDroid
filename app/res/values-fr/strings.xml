@@ -417,6 +417,10 @@
     <string name="ipa_ask_title">Installer dans iOS ?</string>
     <string name="ipa_ask_message">%1$s\n\nN\'installe que des fichiers que tu as demandés et dont tu connais la source.</string>
     <string name="ipa_ask_install">Installer</string>
+    <string name="phone_any_shape">S\'adapter à cet écran, quelle que soit sa forme</string>
+    <string name="phone_any_shape_detail">iOS prend la forme de l\'écran utilisé au démarrage : téléphone allongé, pliable ou tablette. Désactivé : forme de l\'iPhone</string>
+    <string name="lean_memory">Économiser la mémoire</string>
+    <string name="lean_memory_detail">Ferme plus tôt les widgets, fonds d\'écran et services qu\'iOS a mis de côté. Conseillé avec 12 Go de mémoire ou moins. Prend effet au prochain démarrage</string>
     <string name="duo_fill">Remplir l\'écran</string>
-    <string name="duo_fill_detail">Étire légèrement l\'image au lieu d\'afficher des bandes noires. Désactivé : proportions exactes de l\'iPhone Duo.</string>
+    <string name="duo_fill_detail">Étire légèrement l\'image au lieu d\'afficher des bandes noires. Désactivé : proportions exactes de l\'iPhone.</string>
 </resources>
