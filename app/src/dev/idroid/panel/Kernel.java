@@ -322,10 +322,10 @@ final class Kernel {
         if (device.ios() && leanMemory(c))
             cmd.add(memory(c) < LITTLE_MEMORY ? "--lean-memory-most" : "--lean-memory");
         if (device == Device.PAD && !PhoneDisplay.overrides(extra) && !PhoneDisplay.panel(extra)) {
-            String display = Device.padDisplay(c);
-            if (display != null) {
+            String padDisplay = Device.padDisplay(c);
+            if (padDisplay != null) {
                 cmd.add("--phone-display");
-                cmd.add(display);
+                cmd.add(padDisplay);
             }
         }
         if (device.onePanel()) {
