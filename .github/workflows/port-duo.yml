@@ -34,8 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {device: 'iPhone19,4', url: 'https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw'}
-          - {device: 'iPhone19,4-24C101', url: 'https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/iPhone19,4_27.3.1_24C101_Restore.ipsw'}
+          - {device: 'iPhone14,7', url: 'https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/iPhone14,7_27.2.1_24B156_Restore.ipsw'}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -49,21 +48,23 @@ jobs:
           python3 -m pip install -q --break-system-packages pyimg4 || true
           scripts/build-fwprep.sh host
       - name: The new firmware
-        run: python3 scripts/port-duo.py fetch '${{ matrix.url }}' work/new
+        run: BOARD=d27ap python3 scripts/port-duo.py fetch '${{ matrix.url }}' work/new
       - name: Prepare it as the app does
         run: |
           set -o pipefail
           build/host/fwprep install -firmware "$PWD/work/new" -root "$PWD/work/root" -ikernel "$PWD/build/android/ikernel" -device '${{ matrix.device }}' 2>&1 | grep -v '^progress ' | tail -60
           df -h /
           cat work/root/System/Library/Caches/idroid/identity 2>/dev/null || find work/root/System/Library/Caches/idroid -maxdepth 1 | head
-      - name: Start it
+      - name: Shots
         run: |
-          (timeout -k 5 150 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
-          wc -l work/boot.log
-          echo "=== ended"; grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//; s/.*\///' | sort | uniq -c | sort -rn | head -40
-          echo "=== signatures"
-          grep -E '^IOConnectCall (IOSurfaceRoot|IOMobileFramebufferShim|Rgfx|IOHID)' work/boot.log | sort | uniq -c | sort -k3,3 -k7,7n | awk '{print "SIG", $0}' | head -170
-          echo "=== refused"
-          grep -E 'method [0-9]+ -> |-> 0xe0' work/boot.log | sed -E 's/0x[0-9a-f]{6,}/X/g' | sort | uniq -c | sort -rn | cut -c1-200 | head -60
-          echo "=== swaps"; grep -E 'SwapEnd state|first swap' work/boot.log | cut -c1-700 | head -4
-          echo "=== kernel"; grep -iE '^ikernel: ' work/boot.log | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | cut -c1-200 | head -40
+          pip install -q --break-system-packages pillow || true
+          # cover of a Fold8, its inner screen, 16:10 tablet, 16:9 phone
+          for m in 780x1688@2 780x1232@2 1040x1376@2 1040x1664@2 780x1384@2; do
+            (timeout -k 5 130 build/android/ikernel --root "$PWD/work/root" --panel-port 27042 --phone-display $m --system-env CA_DISABLE_ASYNCHRONOUS=1 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") &
+            sleep 110; timeout 15 python3 tools/panel.py shot work/s.png || true
+            wait; grep -E "first swap|usage|fatal" work/boot.log | head -3
+            if [ -f work/s.png ]; then python3 -c "
+          from PIL import Image; import base64,io
+          i=Image.open('work/s.png').convert('RGB'); print(i.size); i.thumbnail((460,560)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
+          t=base64.b64encode(b.getvalue()).decode(); print('SHOT $m BEGIN'); [print('S:'+t[k:k+200]) for k in range(0,len(t),200)]; print('SHOT END')"; rm work/s.png; fi
+          done
