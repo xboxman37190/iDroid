@@ -34,8 +34,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {device: 'iPhone19,4', url: 'https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw'}
-          - {device: 'iPhone19,4-24C101', url: 'https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/iPhone19,4_27.3.1_24C101_Restore.ipsw'}
+          - {device: 'iPhone17,3', board: d47ap, url: 'https://updates.cdn-apple.com/2026FallFCS/f39d41c2-0a48-433b-9ff1-03f92aac808d/iPhone17,3_27.3.1_24C101_Restore.ipsw'}
+          - {device: 'iPhone19,2', board: v63ap, url: 'https://updates.cdn-apple.com/2026FallFCS/0c005b40-e91c-4d78-a2d3-0f4a00b8c40e/iPhone19,2,iPhone19,3,iPhone19,7_27.3.1_24C101_Restore.ipsw'}
+    env: {BOARD: '${{ matrix.board }}', NEW_URL: '${{ matrix.url }}', MODEL: '${{ matrix.device }}'}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -49,21 +50,51 @@ jobs:
           python3 -m pip install -q --break-system-packages pyimg4 || true
           scripts/build-fwprep.sh host
       - name: The new firmware
-        run: python3 scripts/port-duo.py fetch '${{ matrix.url }}' work/new
+        run: python3 scripts/port-duo.py fetch "$NEW_URL" work/new
+      - name: Clock literals
+        run: |
+          mkdir -p work/old
+          python3 -c "
+          import importlib.util, subprocess, sys, os
+          src = open('scripts/port-duo.py').read().split('\nif sys.argv[1]')[0]
+          g = {}; exec(src, g)
+          u = os.environ['OLD_URL']; s, z = g['directory'](u); m = z['141-28400-104.dmg.aea']; at = g['data_at'](u, m)
+          subprocess.run(['curl','-fsS','--retry','5','-r',f'{at}-{at+m[2]-1}','-o','work/old/cryptex.dmg.aea',u], check=True)"
+          C=System/Library/Caches/com.apple.dyld
+          NEWC=work/new/$(python3 -c "import json;print(json.load(open('work/new/info.json'))['cryptex']['name'])")
+          build/host/fwprep extract work/old/cryptex.dmg.aea work/oldc $C | tail -1
+          rm -f work/old/cryptex.dmg.aea
+          build/host/fwprep extract "$NEWC" work/newc $C | tail -1
+          O=$(dirname "$(find work/oldc -name dyld_shared_cache_arm64e_x1 | head -1)"); N=$(dirname "$(find work/newc -name 'dyld_shared_cache_arm64e*' ! -name '*.*' | head -1)")
+          ls "$N" | head -3; ls "$N" | wc -l
+          python3 scripts/port-duo.py literals "$O" "$N" | tee work/literals.txt
+          rm -rf work/oldc work/newc; df -h /
       - name: Prepare it as the app does
         run: |
+          python3 - <<'P'
+          import json, re
+          i = json.load(open('work/new/info.json'))
+          a = i.get('app')
+          row = '\t"' + __import__("os").environ["MODEL"] + '": {%d, "%s", %d, "%s", %d, "%s", %d, "%s", %d, "", 0},\n' % (
+              i['ipswSize'], i['system']['name'], i['system']['size'], i['cryptex']['name'], i['cryptex']['size'],
+              a['name'] if a else '', a['size'] if a else 0, i['tree']['name'].split('/')[-1], i['tree']['size'])
+          print(row)
+          p = 'tools/fwprep/install.go'; s = open(p).read()
+          s = s.replace('var firmwares = map[string]firmwareSet{\n', 'var firmwares = map[string]firmwareSet{\n' + row, 1); open(p, 'w').write(s)
+          u = re.search(r'^uuid (\w+)', open('work/literals.txt').read(), re.M).group(1)
+          p = 'tools/fwprep/cache.go'; s = open(p).read()
+          s = s.replace('var patchesByCache = map[string][]codePatch{\n', 'var patchesByCache = map[string][]codePatch{\n\t"%s": nil,\n' % u, 1); open(p, 'w').write(s)
+          P
+          scripts/build-fwprep.sh host
           set -o pipefail
-          build/host/fwprep install -firmware "$PWD/work/new" -root "$PWD/work/root" -ikernel "$PWD/build/android/ikernel" -device '${{ matrix.device }}' 2>&1 | grep -v '^progress ' | tail -60
+          build/host/fwprep install -firmware "$PWD/work/new" -root "$PWD/work/root" -ikernel "$PWD/build/android/ikernel" -device "$MODEL" 2>&1 | grep -v '^progress ' | tail -60
           df -h /
           cat work/root/System/Library/Caches/idroid/identity 2>/dev/null || find work/root/System/Library/Caches/idroid -maxdepth 1 | head
       - name: Start it
         run: |
           (timeout -k 5 150 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
           wc -l work/boot.log
-          echo "=== ended"; grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//; s/.*\///' | sort | uniq -c | sort -rn | head -40
-          echo "=== signatures"
-          grep -E '^IOConnectCall (IOSurfaceRoot|IOMobileFramebufferShim|Rgfx|IOHID)' work/boot.log | sort | uniq -c | sort -k3,3 -k7,7n | awk '{print "SIG", $0}' | head -170
-          echo "=== refused"
-          grep -E 'method [0-9]+ -> |-> 0xe0' work/boot.log | sed -E 's/0x[0-9a-f]{6,}/X/g' | sort | uniq -c | sort -rn | cut -c1-200 | head -60
-          echo "=== swaps"; grep -E 'SwapEnd state|first swap' work/boot.log | cut -c1-700 | head -4
-          echo "=== kernel"; grep -iE '^ikernel: ' work/boot.log | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | cut -c1-200 | head -40
+          grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//' | sort | uniq -c | sort -rn | head -60
+          echo "--- missing"
+          grep -iE 'missing|unknown|unhandled|not known|fatal|no plain' work/boot.log | sed -E 's/0x[0-9a-f]+/X/g; s/[0-9]+/N/g' | sort | uniq -c | sort -rn | cut -c1-220 | head -60
+          echo "--- last"; tail -15 work/boot.log | cut -c1-220
