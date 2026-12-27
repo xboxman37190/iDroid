@@ -2529,6 +2529,22 @@ bool shed_picked_suspended_app(int32_t pid, pid_t host, int64_t expected_held_si
   return false;
 }
 
+// The suspended extensions --lean-memory keeps.
+constexpr int kLeanExtensions = 4;
+
+bool shed_picked_lean_extension(int32_t pid, pid_t host, int64_t expected_held_since_ns) {
+  shm::Hold h(g->lock);
+  Proc* p = by_pid(pid);
+  if (!p || p->exited || p->host_pid != host) return false;
+  if (!__atomic_load_n(&p->hold.held, __ATOMIC_ACQUIRE) || p->held_since_ns != expected_held_since_ns)
+    return false;
+  const int32_t before = p->killed_by;
+  p->killed_by = kKilledByJetsam;
+  if (::kill(host, SIGKILL) == 0) return true;
+  p->killed_by = before;
+  return false;
+}
+
 bool reap_picked_idle_exit(int32_t pid, pid_t host, int64_t now, int64_t min_idle_ns,
                            bool allow_early_appex = true) {
   shm::Hold h(g->lock);
@@ -2620,7 +2636,7 @@ void shed_under_pressure() {
           : 0;
   const bool report_pressure = (orig_budget > 0 || sp.elevated_pressure) && pct >= 20;
   g->pressure.store({static_cast<int16_t>(report_pressure ? 20 : pct), false});
-  if (orig_budget <= 0 && sp.swap_budget <= 0 && iep.budget <= 0) return;
+  if (orig_budget <= 0 && sp.swap_budget <= 0 && iep.budget <= 0 && !g_lean_memory) return;
 
   struct Victim {
     int32_t pid;
@@ -2634,6 +2650,8 @@ void shed_under_pressure() {
   static thread_local Victim susp_apps[kMaxProcs];
   static thread_local Victim susp_helpers[kMaxProcs];
   static thread_local Victim idle_cands[kMaxProcs];
+  static thread_local Victim lean_ext[kMaxProcs];
+  int next = 0;
   int n = 0;
   int nsusp = 0;
   int nhelpers = 0;
@@ -2644,6 +2662,13 @@ void shed_under_pressure() {
       if (!p.used || p.exited || p.host_pid <= 0 || p.pid == 1) continue;
       const bool held = __atomic_load_n(&p.hold.held, __ATOMIC_ACQUIRE) != 0;
       const int64_t sample_now = std::max(now, p.held_since_ns);
+      if (g_lean_memory && held && p.held_since_ns > 0 && is_early_shed_appex(p.path)) {
+        lean_ext[next].pid = p.pid;
+        lean_ext[next].host = p.host_pid;
+        lean_ext[next].stamp_ns = p.held_since_ns;
+        snprintf(lean_ext[next].path, sizeof lean_ext[next].path, "%s", p.path);
+        ++next;
+      }
       if (sp.keep_suspended_helpers >= 0 &&
           is_sheddable_suspended_helper_app(p.path, held, p.held_since_ns, sample_now, 0)) {
         susp_helpers[nhelpers].pid = p.pid;
@@ -2754,6 +2779,24 @@ void shed_under_pressure() {
            swap_total_kb);
     }
   };
+  // Lean: widget and wallpaper extensions RunningBoard has suspended, but the few latest. iOS
+  // starts one again when it wants it; ShedHistory leaves alone one that comes straight back.
+  if (g_lean_memory && uptime_ns >= 25000000000LL && next > kLeanExtensions) {
+    std::sort(lean_ext, lean_ext + next, [](const Victim& a, const Victim& b) {
+      return a.stamp_ns < b.stamp_ns;
+    });
+    int killed = 0;
+    for (int i = 0; i < next - kLeanExtensions && killed < 8; ++i) {
+      if (now - lean_ext[i].stamp_ns < DirtyState::kIdleAfterNs) break;
+      if (!history.may_shed(lean_ext[i].path, now, severe)) continue;
+      if (!shed_picked_lean_extension(lean_ext[i].pid, lean_ext[i].host, lean_ext[i].stamp_ns)) continue;
+      ++killed;
+      record_killed(lean_ext[i].pid);
+      history.shed(lean_ext[i].path, now);
+      logf("ikernel: jetsam: pid %d (%s, host %d) suspended extension ended (lean memory)",
+           lean_ext[i].pid, lean_ext[i].path, lean_ext[i].host);
+    }
+  }
   shed_suspended_lru(susp_helpers, nhelpers, sp.keep_suspended_helpers, /*helper=*/true);
   // 1b. Shed excess stale suspended user apps (LRU: oldest suspended first), always sparing the
   // `keep_suspended_apps` most recently suspended user apps for instant warm resume with snapshots.
