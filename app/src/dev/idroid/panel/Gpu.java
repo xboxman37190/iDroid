@@ -252,16 +252,16 @@ final class Gpu {
                 } else if (drawn != null) {
                     Collections.addAll(cmd, "--mode", drawn.mode());
                 } else if (device == Device.DUO) {
-                    Collections.addAll(cmd, "--mode", DuoDisplay.OUTER[0] + "x" + DuoDisplay.OUTER[1]);
+                    // One window for its two panels, of the larger's size: the host fills it with the
+                    // picture of whichever is shown, and the layer gives that its shape back (PanelView).
+                    Collections.addAll(cmd, "--mode", DuoDisplay.INNER[0] + "x" + DuoDisplay.INNER[1]);
+                    cmd.add("--hold-clock");  // the GPU's clock up from the touch (gpu_clock.hpp)
                 } else if (device != Device.WATCH) {
                     int[] panel = panel(home);
                     if (panel != null)
                         Collections.addAll(cmd, "--mode", panel[0] + "x" + panel[1]);
                 }
-                // The Duo's two panels differ in size, and the host's display has one window, of
-                // the first one's (--mode): its pictures come over the panel link instead, which
-                // shows the panel of the screen in use (kernel/iokit.cpp's present).
-                if (a.probe != Probe.SERVICES && device != Device.DUO)
+                if (a.probe != Probe.SERVICES)
                     Collections.addAll(cmd, "--display", libs + "/libidroidrelay.so");
                 String socket = newSocket(false);
                 cmd.add(socket);
@@ -640,7 +640,16 @@ final class Gpu {
 
     private static List<String> driver(String libs, Driver drv, TurnipMode turnip) {
         List<String> o = new ArrayList<>();
-        if (drv == Driver.SYSTEM) return o;
+        if (drv == Driver.SYSTEM) {
+            // Qualcomm's own driver ends the kernel, and the phone starts again, where a fence is
+            // exported as a SYNC_FD (kgsl_timeline_fence_alloc, Galaxy Z Fold8; NikOneQ/iDroid-Duo):
+            // metal2vulkan waits on its semaphores instead.
+            if (android.os.Build.VERSION.SDK_INT >= 31
+                    && ("QTI".equalsIgnoreCase(android.os.Build.SOC_MANUFACTURER)
+                        || "Qualcomm".equalsIgnoreCase(android.os.Build.SOC_MANUFACTURER)))
+                o.add("--no-fence-fd");
+            return o;
+        }
         if (drv == Driver.PANVK) {
             Collections.addAll(o,
                     "--env", "IDROID_VULKAN_DRIVER_NAME=" + PANVK,

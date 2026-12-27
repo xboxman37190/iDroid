@@ -91,3 +91,4 @@ Runtime-query-the-copy-aspect-for-linear-image-align.patch
 Runtime-disable-tile-image-reads-on-Mali-r49p1.patch
 AIR-bind-program-scope-textures-and-samplers-as-para.patch
 Runtime-make-a-heap-texture-an-image-of-its-own-wher.patch
+Memory-idle-age-20-s-quiet-20-s-long-bound-1-GiB.patch

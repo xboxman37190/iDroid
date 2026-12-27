@@ -1,0 +1,57 @@
+From a3a0ec7acad009df804981ad941dae81793cee4d Mon Sep 17 00:00:00 2001
+From: NikOneQ <119160550+NikOneQ@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 21:01:02 -0500
+Subject: [PATCH] Memory: idle age 20 s, quiet 20 s, long bound 1 GiB
+
+On a Galaxy Z Fold8 (Adreno 840) the runtime freed the compositor's
+full-screen textures of iOS's Home Screen between gestures and made them
+again at the next, each zeroed by KGSL and found by direct reclaim:
+frames of 30 to 80 ms. (From NikOneQ/iDroid-Duo.)
+
+Upstream-Status: Inappropriate [tuned for one device's memory]
+---
+ crates/metal2vulkan-runtime/src/memory.rs | 12 ++++++------
+ 1 file changed, 6 insertions(+), 6 deletions(-)
+
+diff --git a/crates/metal2vulkan-runtime/src/memory.rs b/crates/metal2vulkan-runtime/src/memory.rs
+index c472fae4a04dfebfb95ff83e0284c44b1206930e..3198f8fa05ccbe8f90750efcc708e9736bd5f29c 100644
+--- a/crates/metal2vulkan-runtime/src/memory.rs
++++ b/crates/metal2vulkan-runtime/src/memory.rs
+@@ -58,7 +58,7 @@ pub(crate) const BASE_ADDRESS: u64 = 16;
+ /// block's first byte is placed at one from the allocation's.
+ const BASE_ALIGN: u64 = 2 << 20;
+ 
+-/// The idle age, in nanoseconds of [`host_time`](crate::host_time): 250 ms, one value for every
++/// The idle age, in nanoseconds of [`host_time`](crate::host_time): 20 s, one value for every
+ /// device, the least time what the device keeps idle stays before the idle rule weighs it
+ /// ([`idle_due`]). An allocation is idle once it holds no live block: its idle time starts when
+ /// its last live block comes back, and only a take that lands in it again ends it. The free waits
+@@ -68,7 +68,7 @@ const BASE_ALIGN: u64 = 2 << 20;
+ /// reserve ([`State::whole`]) is not freed while the device is in use. A driver may hold a
+ /// submission made during a free for the rest of it:
+ /// [`Metrics::submissions_during_frees`](crate::Metrics::submissions_during_frees) counts them.
+-pub(crate) const IDLE_AGE_NANOS: u64 = 250_000_000;
++pub(crate) const IDLE_AGE_NANOS: u64 = 20_000_000_000;
+ 
+ /// The idle events: what the device keeps idle is passed over, and due, once this many of the
+ /// device's events ([`Pool::event`]) have come since it went idle, as well as the idle age. The
+@@ -102,15 +102,15 @@ pub(crate) const IDLE_EVENTS: u64 = 1024;
+ /// one with no block held, make their memory on their own thread. A further staging region goes
+ /// once no span of it has been live for this long, whether or not the device is in use
+ /// ([`crate::submit::Work::idle_region`]).
+-pub(crate) const QUIET_NANOS: u64 = 1_000_000_000;
++pub(crate) const QUIET_NANOS: u64 = 20_000_000_000;
+ 
+ /// The long bound: the bytes a class's idle long allocations, each made for a take longer than
+ /// [`ALLOCATION_LEN`], hold at most while the device is in use. Past it the idle rule frees the
+ /// oldest of them but the newest, whatever its age, once the work committed before it went idle
+ /// retired ([`Cause::OverBound`]), one a pass; the newest goes only as the rule frees any, so a
+-/// program that takes one long length again each frame keeps it whatever its length. 256 MiB,
+-/// sixteen units.
+-pub(crate) const IDLE_LONG_BYTES: u64 = 256 << 20;
++/// program that takes one long length again each frame keeps it whatever its length. 1 GiB,
++/// sixty-four units.
++pub(crate) const IDLE_LONG_BYTES: u64 = 1 << 30;
+ 
+ /// How soon the block-maker thread reads again a sparse bind that an imported block given back
+ /// waits for ([`bound`]), or the submission that settles an import of host memory given back

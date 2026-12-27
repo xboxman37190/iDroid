@@ -102,6 +102,7 @@
 #include "control_wait.hpp"
 #include "display_events.hpp"
 #include "display_out.hpp"
+#include "gpu_clock.hpp"
 #include "frame_hint.hpp"
 #include "frame_trace.hpp"
 #include "gpu_perf.hpp"
@@ -233,6 +234,7 @@ struct Record {
 constexpr uint32_t kRecordMagic = 0x56444749;
 
 bool g_verbose = false;
+GpuClock g_gpu_clock;  // --hold-clock
 bool g_trace_frames = false;  // --trace-frames: display stages on CLOCK_MONOTONIC
 bool g_trace = false;  // --trace: a line for each command buffer the GPU completed, with what it holds
 bool g_trace_draws = false;  // --trace-draws: --trace, with each render pass's fragment functions
@@ -758,6 +760,7 @@ class Host {
             frame->mark(FrameTrace::Ready);  // no producer wait in this request
           }
           rp.scalars_out = 1;
+          if (rq.in[0]) g_gpu_clock.presented();
           rp.result = present(static_cast<uint32_t>(rq.in[0]), &rp.out[0], rq.scalars_in > 1 ? rq.in[1] : 0,
                               rq.scalars_in > 2 ? rq.in[2] : 0, hide_epoch_.load(std::memory_order_relaxed),
                               rq.scalars_in > 3 ? static_cast<uint32_t>(rq.in[3]) : 0,
@@ -768,6 +771,9 @@ class Host {
           }
           break;
         }
+        case gpulink::kTouched:
+          g_gpu_clock.touched();
+          break;
         case gpulink::kShown: {
           if (!display_out_) {
             rp.result = kIOReturnUnsupported;
@@ -4366,7 +4372,7 @@ static void exit_on_sigterm() {
 // Extension overrides (IDROID_VULKAN_HIDE_EXTENSIONS or IDROID_VULKAN_HIDE_FEEDBACK_LOOP=1)
 // load the same shim without a custom driver or adapter, so the normal system driver's
 // extensions can be filtered too.
-static bool use_driver(const char* dir, bool adapt) {
+static bool use_driver(const char* dir, bool adapt, bool no_fence_fd = false) {
   char exe[4096];
   ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
   if (n <= 0) return false;
@@ -4382,10 +4388,11 @@ static bool use_driver(const char* dir, bool adapt) {
     setenv("IDROID_VULKAN_HOOK_DIR", here.c_str(), 1);
   }
   if (adapt) setenv("IDROID_VULKAN_ADAPT", "1", 1);
+  if (no_fence_fd) setenv("IDROID_VULKAN_NO_FENCE_FD", "1", 1);
   setenv("LD_PRELOAD", shim.c_str(), 1);
   if (!dlopen(shim.c_str(), RTLD_NOW | RTLD_GLOBAL)) {
     fprintf(stderr, "gpu-host: %s: %s\n",
-            dir ? "--driver" : adapt ? "--adapt" : "extension filter", dlerror());
+            dir ? "--driver" : adapt ? "--adapt" : no_fence_fd ? "--no-fence-fd" : "extension filter", dlerror());
     return false;
   }
   if (dir) fprintf(stderr, "gpu-host: Vulkan through the driver in %s\n", driver.c_str());
@@ -4432,7 +4439,7 @@ int main(int argc, char** argv) {
   int arg = 1;
   const char* relay = nullptr;
   const char* driver = nullptr;
-  bool adapt = false;
+  bool adapt = false, no_fence_fd = false;
   uint32_t mode_width = 1170, mode_height = 2532;
   uint64_t surface_ram_mib = 1024;
   int present_wait_ms = 0;
@@ -4446,6 +4453,8 @@ int main(int argc, char** argv) {
       arg++;
     } else if (!strcmp(argv[arg], "--surface-ram") && arg + 1 < argc) {
       surface_ram_mib = strtoull(argv[++arg], nullptr, 0);
+    } else if (!strcmp(argv[arg], "--hold-clock")) {
+      g_gpu_clock.start();
     } else if (!strcmp(argv[arg], "--trace")) {
       g_trace = g_verbose = true;
     } else if (!strcmp(argv[arg], "--trace-draws")) {
@@ -4469,6 +4478,8 @@ int main(int argc, char** argv) {
       driver = argv[++arg];
     } else if (!strcmp(argv[arg], "--adapt")) {
       adapt = true;
+    } else if (!strcmp(argv[arg], "--no-fence-fd")) {
+      no_fence_fd = true;
     } else if (!strcmp(argv[arg], "--present-wait-ms")) {
       if (arg + 1 >= argc || !parse_wait_ms(argv[++arg], &present_wait_ms)) {
         fprintf(stderr, "gpu-host: --present-wait-ms takes a positive number of milliseconds\n");
@@ -4488,10 +4499,11 @@ int main(int argc, char** argv) {
     fprintf(stderr,
             "usage: gpu-host [-v] [--trace|--trace-draws] [--display RELAY [--mode WxH]] [--surface-ram MiB] [--no-batch]\n"
             "                [--trace-frames] [--trace-pipelines] [--no-frame-hint] [--no-guest-work-hint]\n"
-            "                [--driver DIR] [--adapt] [--present-wait-ms MS] SOCKET\n"
+            "                [--driver DIR] [--adapt] [--present-wait-ms MS] [--no-fence-fd] SOCKET\n"
             "  SOCKET           \"@name\" is a socket in the abstract namespace\n"
             "  --surface-ram N  the IOSurfaces' memory, which the GPU uses in place: N MiB (1024; 0: none,\n"
             "                   every surface is copied)\n"
+            "  --hold-clock     keep an Adreno at its highest clock while the picture moves\n"
             "  --trace          -v, and a line for each command buffer the GPU completed: when it ran, how\n"
             "                   long, its encoders, each render pass's first colour, load, store and draws\n"
             "  --trace-pipelines  log pipeline object IDs and shader names at creation for device-loss reports\n"
@@ -4507,6 +4519,7 @@ int main(int argc, char** argv) {
             "  --driver DIR     Vulkan through the driver in DIR (libvulkan_freedreno.so) in place of the\n"
             "                   device's own, by libidroid_vulkan.so beside this program\n"
             "  --adapt          show Vulkan 1.1 and 1.2 drivers to the runtime as 1.3\n"
+            "  --no-fence-fd    no fence exported as a SYNC_FD (vulkan_shim.c says why)\n"
             "  --present-wait-ms MS  how long a present waits for its picture before it goes on without it:\n"
             "                   default 50 (250 for PanVK); IDROID_PRESENT_WAIT_MS overrides the default\n"
             "  --display RELAY  the panel's pictures go to the app as the GPU's buffers; RELAY is the\n"
@@ -4526,7 +4539,7 @@ int main(int argc, char** argv) {
         ? kPresentDrawnPanVkMs : kPresentDrawnMs;
   }
   const char* path = argv[arg];
-  if ((driver || adapt || extension_filter_requested()) && !use_driver(driver, adapt)) return 1;
+  if ((driver || adapt || no_fence_fd || extension_filter_requested()) && !use_driver(driver, adapt, no_fence_fd)) return 1;
   signal(SIGPIPE, SIG_IGN);
   sockaddr_un addr = {};
   addr.sun_family = AF_UNIX;

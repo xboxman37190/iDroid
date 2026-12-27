@@ -5733,6 +5733,7 @@ void input_from_host(const hostlink::Input& in) {
       } else if (f.down && f.node != d->node) {
         if (HidService* was = hid_service(f.node)) d = was;
       }
+      gpu::touched();
       touch_from_host(*d, in.a, in.b, in.x, in.y, in.time_ns);
     } else {
       if (in.kind == hostlink::Input::kTouch) {

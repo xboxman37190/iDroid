@@ -124,6 +124,10 @@ int shown(int* link, Shown* out, int max, uint32_t timeout_ms, unsigned feedback
 // kFrameThread). Nothing where there is no host.
 void frame_thread(bool compositor = false);
 
+// A finger came down on the panel or moves on it: the host raises the GPU's clock for the frames
+// that follow. Costs nothing to say often: it passes one on every 100 ms.
+void touched();
+
 // The single-layer case with no outstanding release from the previous swap. `swap` and
 // `not_before_ns` as present_surface's.
 gpulink::SwapResult swap_surface(uint32_t surface, uint64_t since_ns, uint64_t period_ns,

@@ -136,6 +136,10 @@ enum Op : uint32_t {
   // A CPU published surface in[0] while still writing it. Invalidate a clean
   // device copy only; this is not a lock or a request for the GPU's pixels.
   kSurfacePublish = 20,
+
+  // A finger is on the panel: frames are about to come, and the GPU's clock had better be up
+  // before the first (gpu/host/gpu_clock.hpp). Of no client. A fork's: far from upstream's numbers.
+  kTouched = 64,
 };
 inline constexpr unsigned kSurfacePolling = 1u;
 inline constexpr unsigned kTimeline = 1u, kTransit = 2u;

@@ -942,7 +942,11 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
                 panelHeight = frame.getHeight();
             }
         }
-        if (panelWidth == 0 && !watch) {
+        if (duo && panelWidth == 0) {
+            // The host's pictures are of one size for both panels (Gpu): the shape is the panel's.
+            int[] p = DuoDisplay.shown(getContext());
+            aspect = (float) p[0] / p[1];
+        } else if (panelWidth == 0 && !watch) {
             // Hardware rendering: the pictures go to the layer, not through the link's frames, so
             // the shape is the one the host's pictures carry, which is the guest's panel. Without
             // it the panel keeps the shape Device gives: the iPhone's, however the guest draws.
@@ -1667,7 +1671,7 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
      */
     void layoutByFrameSize() {
         long size = DisplayLink.frameSize();
-        if (size == 0 || size == laidOutSize || watch) return;
+        if (size == 0 || size == laidOutSize || watch || duo) return;
         int w, h;
         synchronized (lock) {
             w = externalHolder != null && externalWidth > 0 ? externalWidth : getWidth();
