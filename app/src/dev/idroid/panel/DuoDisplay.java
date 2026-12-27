@@ -20,6 +20,19 @@ final class DuoDisplay {
     static final int[] OUTER = {1398, 2034}, INNER = {2007, 2853};
     private DuoDisplay() {}
 
+    /**
+     * Whether the picture fills a foldable's screen of another shape than the Duo's panel, a
+     * little stretched (a Galaxy Z Fold8's: 8.6 % on the folded screen, 7.3 % on the unfolded
+     * one), in place of black bars. The panels iOS draws keep their sizes. In "panel".
+     */
+    static final String FILL = "duo-fill";
+    /** The most of the screen's height the bars may take for the picture to be stretched over them. */
+    static final float FILL_MOST = 0.10f;
+
+    static boolean fills(Context c) {
+        return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(FILL, true);
+    }
+
     /** Whether the screen in use is the unfolded one (DuoTurns.unfoldedScreen). */
     static boolean onUnfoldedScreen(Context c) {
         DisplayManager dm = c.getSystemService(DisplayManager.class);

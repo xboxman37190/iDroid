@@ -977,7 +977,8 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
             w = frameWidth;
             h = frameHeight;
         } else if (!watch && !mac && zoomButton == null
-                && (Math.abs(width / displayAspect - height) <= width / (duo ? 80f : 320f)
+                && (Math.abs(width / displayAspect - height) <= (duo && DuoDisplay.fills(getContext())
+                            ? height * DuoDisplay.FILL_MOST : width / (duo ? 80f : 320f))
                     || (aboveNavigationBar && PhoneDisplay.navigationSeam(width, height, w)))) {
             // A guest height rounded to an even point can leave a hairline at either edge. An
             // iPhone Duo's panels keep their own sizes, within a percent of the foldable's
@@ -1924,6 +1925,11 @@ final class PanelView extends SurfaceView implements SurfaceHolder.Callback, Pan
         }
         frameShown(resized);
     };
+
+    /** The setting of the picture's shape changed (DuoDisplay.FILL). */
+    void refreshDuoFill() {
+        if (duo) frameShown(true);
+    }
 
     private void frameShown(boolean resized) {
         if (resized) {

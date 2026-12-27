@@ -46,6 +46,7 @@ import java.util.Locale;
  */
 final class UpdateCheck {
     static final String REPO = UpdateSite.REPO;
+    private static final boolean OWN_BUILD = true;
     // Gone to where the site's answer is not read: with a count of answers to an address.
     private static final String API = "https://api.github.com/repos/" + REPO + "/releases/";
     static final String BETA_TAG = UpdateSite.BETA_TAG;  // the pre-release apk.yml keeps at the latest beta build
@@ -85,6 +86,9 @@ final class UpdateCheck {
 
     /** At a start of the app (an activity's onCreate): a newer release the user has not put off is offered. */
     static void onLaunch(Activity a) {
+        // This build is a fork's, signed with its own key: the official release does not install
+        // over it, and has no iPhone Duo. It is not offered; the settings' check still tells of it.
+        if (OWN_BUILD) return;
         showOn = new java.lang.ref.WeakReference<>(a);
         if (launched) {
             showPending();

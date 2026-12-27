@@ -448,4 +448,9 @@
     <string name="settings_priv_status_shizuku_root">Active (Shizuku Root)</string>
     <string name="settings_priv_status_shizuku_adb">Active (Shizuku ADB)</string>
     <string name="settings_priv_status_waiting">%1$s · Tap to connect or change mode</string>
+    <string name="ipa_ask_title">Install in iOS?</string>
+    <string name="ipa_ask_message">%1$s\n\nInstall only files you asked for and trust.</string>
+    <string name="ipa_ask_install">Install</string>
+    <string name="duo_fill">Fill the screen</string>
+    <string name="duo_fill_detail">Stretches the picture a little in place of black bars. Off keeps iPhone Duo\'s exact shape.</string>
 </resources>

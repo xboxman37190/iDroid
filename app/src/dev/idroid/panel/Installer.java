@@ -120,8 +120,28 @@ final class Installer {
         // 固定选择时的系统目录。排队期间切换设备不会把安装包投递给另一个系统。
         Device device = Device.current(app);
         if (!device.supportsIpa()) return;
-        File home = device.home(app);
+        // Any app of Android's can send this intent (MainActivity and InstallActivity are
+        // exported): nothing is installed before the user says so.
         ClipData clip = intent.getClipData();
+        StringBuilder names = new StringBuilder();
+        for (int i = 0; i < clip.getItemCount(); i++) {
+            Uri u = clip.getItemAt(i).getUri();
+            if (u == null) continue;
+            String name = displayName(app, u);
+            if (names.length() > 0) names.append('\n');
+            names.append(name != null ? name : String.valueOf(u.getLastPathSegment()));
+        }
+        if (names.length() == 0) return;
+        new android.app.AlertDialog.Builder(activity)
+                .setTitle(R.string.ipa_ask_title)
+                .setMessage(activity.getString(R.string.ipa_ask_message, names))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.ipa_ask_install, (d, which) -> queue(activity, app, device, clip))
+                .show();
+    }
+
+    private static void queue(Activity activity, Context app, Device device, ClipData clip) {
+        File home = device.home(app);
         run(home, () -> {
             try {
                 InstallJobs store = new InstallJobs(home);
