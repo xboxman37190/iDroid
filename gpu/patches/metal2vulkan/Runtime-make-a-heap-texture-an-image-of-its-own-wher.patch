@@ -18,14 +18,14 @@ resources.
 Upstream-Status: Pending
 Signed-off-by: tiiime <kjxstar@gmail.com>
 ---
- crates/metal2vulkan-runtime/src/texture.rs | 60 ++++++++++++++++++++--
- 1 file changed, 55 insertions(+), 5 deletions(-)
+ crates/metal2vulkan-runtime/src/texture.rs | 56 ++++++++++++++++++++--
+ 1 file changed, 52 insertions(+), 4 deletions(-)
 
 diff --git a/crates/metal2vulkan-runtime/src/texture.rs b/crates/metal2vulkan-runtime/src/texture.rs
-index 1e0f799dc3b799ab7c7b94e31e38b9bd534b2534..780134f52f13a93ffb5e655534d673e8f441d816 100644
+index bee930ee11b4e94eeede600127158392f7a6f355..206688a5cc0b20aa7a4208c481a0b4892bcb6c7f 100644
 --- a/crates/metal2vulkan-runtime/src/texture.rs
 +++ b/crates/metal2vulkan-runtime/src/texture.rs
-@@ -2319,7 +2319,31 @@ impl Device {
+@@ -2323,7 +2323,31 @@ impl Device {
          }
          let (requirements, dedicated) = self.heap_image_requirements(descriptor)?;
          let private = MemoryClass::Private;
@@ -58,16 +58,14 @@ index 1e0f799dc3b799ab7c7b94e31e38b9bd534b2534..780134f52f13a93ffb5e655534d673e8
      }
  
      /// The memory requirements of the device's image of `descriptor`, and whether the device
-@@ -2765,8 +2789,16 @@ impl Device {
-                 || (block.memory.own.is_none() && shared != core.memory_type(private)))
-         {
+@@ -2775,9 +2799,15 @@ impl Device {
              let (requirements, dedicated) = self.heap_image_requirements(descriptor)?;
--            if !core.unified_memory() || requirements.memory_type_bits & (1 << shared) == 0 {
--                let fit = heap_fit(core, descriptor, private, &requirements, dedicated)?;
-+            if !core.unified_memory()
+             if !core.unified_memory()
+                 || block.memory.is_exported_dmabuf()
 +                || dedicated
-+                || requirements.memory_type_bits & (1 << shared) == 0
-+            {
+                 || requirements.memory_type_bits & (1 << shared) == 0
+             {
+-                let fit = heap_fit(core, descriptor, private, &requirements, dedicated)?;
 +                let fit = match heap_fit(core, descriptor, private, &requirements, dedicated) {
 +                    Err(Error::Unsupported(Gap::HeapTexture { .. })) => {
 +                        own_fit(core, &requirements)
@@ -77,7 +75,7 @@ index 1e0f799dc3b799ab7c7b94e31e38b9bd534b2534..780134f52f13a93ffb5e655534d673e8
                  heap_place(heap, offset, fit, block.memory.base(), block.memory.len)?;
                  return Ok(Source::HeapOwn(block, heap));
              }
-@@ -2776,6 +2808,14 @@ impl Device {
+@@ -2787,6 +2817,14 @@ impl Device {
                  pixel_format: descriptor.pixel_format,
              }));
          }
@@ -92,7 +90,7 @@ index 1e0f799dc3b799ab7c7b94e31e38b9bd534b2534..780134f52f13a93ffb5e655534d673e8
          Ok(Source::Heap(block, heap, offset))
      }
  
-@@ -7201,8 +7241,8 @@ enum Source<'a> {
+@@ -7285,8 +7323,8 @@ enum Source<'a> {
      /// A block, a heap's range of it, and the texture's offset in the heap.
      Heap(Arc<Block>, HeapRange, u64),
      /// A heap's block and range, for an image of its own in device memory: a Shared heap's where
@@ -103,7 +101,7 @@ index 1e0f799dc3b799ab7c7b94e31e38b9bd534b2534..780134f52f13a93ffb5e655534d673e8
      HeapOwn(Arc<Block>, HeapRange),
      /// A buffer, the texture's offset in it, its rows' pitch, and what the making does where the
      /// device's linear image does not take it.
-@@ -7333,6 +7373,16 @@ fn heap_fit(
+@@ -7417,6 +7455,16 @@ fn heap_fit(
      })
  }
  

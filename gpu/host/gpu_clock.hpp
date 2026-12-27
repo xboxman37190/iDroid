@@ -30,7 +30,7 @@ class GpuClock {
   }
 
   // A finger came down or moved.
-  void touched() { hold(std::chrono::milliseconds(400)); }
+  void touched() { hold(std::chrono::milliseconds(200)); }
 
   // A frame was given to the display: one by itself (a clock's hand, ten a second) is not worth
   // the clock, some that follow one another are.
@@ -52,10 +52,18 @@ class GpuClock {
  private:
   using Ptr = void*;
   using Clock = std::chrono::steady_clock;
+  static constexpr std::chrono::milliseconds kMost{700}, kRest{300};
 
   void hold(std::chrono::milliseconds how_long) {
     std::lock_guard<std::mutex> l(lock_);
-    const auto until = Clock::now() + how_long;
+    // Only a movement's first moments: once frames follow one another the GPU's own governor has
+    // the clock its load needs, and the highest one held for all of a long scroll is heat, which
+    // the phone then takes back from every clock.
+    const auto now = Clock::now();
+    if (now - asked_ > kRest) began_ = now;
+    asked_ = now;
+    if (now - began_ > kMost) return;
+    const auto until = now + how_long;
     if (until <= until_) return;
     const bool asleep = until_ < Clock::now();
     until_ = until;
@@ -146,7 +154,7 @@ class GpuClock {
 
   std::mutex lock_;
   std::condition_variable wake_;
-  Clock::time_point until_{}, presented_{};
+  Clock::time_point until_{}, presented_{}, asked_{}, began_{};
   int ready_ = 0;
   Ptr queue_ = nullptr, kernel_ = nullptr;
   int (*run_)(Ptr, Ptr, unsigned, const size_t*, const size_t*, const size_t*, unsigned, const Ptr*, Ptr*) = nullptr;
