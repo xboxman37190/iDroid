@@ -22,6 +22,7 @@ char g_root_machine[32] = "iPhone14,7";
 bool g_loaded = false;
 bool g_model_overridden = false;
 unsigned g_scale = 3;
+bool g_pad_sized = false;  // an iPad with a screen not its own (configure_pad_display)
 
 void set(char* dst, size_t cap, const char* v) { snprintf(dst, cap, "%s", v); }
 
@@ -121,7 +122,7 @@ bool sync_mobilegestalt_mode(const char* root, unsigned width, unsigned height, 
 
   // Ordinary iPad boots have no display-mode marker: leave their cache untouched unless an
   // override is active or an earlier override marker must be cleared.
-  if (!phone() && !model_overridden()) {
+  if (!phone() && !model_overridden() && !g_pad_sized) {
     if (!had_marker) return false;
     if (unlink(cache.c_str()) == 0 || errno == ENOENT) {
       unlink(marker.c_str());
@@ -150,8 +151,22 @@ bool sync_mobilegestalt_mode(const char* root, unsigned width, unsigned height, 
   return false;
 }
 
+// An iPad's screen (PadDisplay): always 2x, so the device tree's scale is right as it is.
+static bool configure_pad_display(const char* spec) {
+  unsigned w, h;
+  if (sscanf(spec, "%4ux%4u@2", &w, &h) != 2) return false;
+  if (w % 4 || h % 4 || w < 1280 || w > 1668 || h * 100 < w * 124 || h * 100 > w * 181) return false;
+  char mode[32];
+  snprintf(mode, sizeof mode, "%ux%u@2", w, h);
+  if (strcmp(spec, mode)) return false;
+  g_id.panel_width = w;
+  g_id.panel_height = h;
+  g_pad_sized = true;
+  return true;
+}
+
 bool configure_display(const char* spec) {
-  if (!phone()) return false;
+  if (!phone()) return ios() && configure_pad_display(spec);
   // PhoneDisplay rounds to even points from 5:4 (a foldable's inner screen) through 21:9, or 22.5:9
   // when the app's Immersive setting is on. Its WIDTHS are these
   // (PhoneDisplayTest and tests/host/identitytest.cpp check both sides).

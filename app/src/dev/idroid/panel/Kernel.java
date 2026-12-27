@@ -36,10 +36,17 @@ final class Kernel {
     static final String LEAN_MEMORY = "lean-memory";
 
     static boolean leanMemory(Context c) {
+        return c.getSharedPreferences("panel", Context.MODE_PRIVATE)
+                .getBoolean(LEAN_MEMORY, memory(c) < 13_000_000_000L);
+    }
+
+    /** A device of 8 GB or less. */
+    static final long LITTLE_MEMORY = 9_000_000_000L;
+
+    static long memory(Context c) {
         android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
         c.getSystemService(android.app.ActivityManager.class).getMemoryInfo(m);
-        return c.getSharedPreferences("panel", Context.MODE_PRIVATE)
-                .getBoolean(LEAN_MEMORY, m.totalMem < 13_000_000_000L);
+        return m.totalMem;
     }
 
     private static final String DEFAULT_PAD_SERIAL = "F2LXJ0NN0J31";
@@ -312,7 +319,15 @@ final class Kernel {
         }
         cmd.addAll(gpu);
         // iOS ends what it has suspended sooner where it leaves Android little (kernel/proc.cpp).
-        if (device.ios() && leanMemory(c)) cmd.add("--lean-memory");
+        if (device.ios() && leanMemory(c))
+            cmd.add(memory(c) < LITTLE_MEMORY ? "--lean-memory-most" : "--lean-memory");
+        if (device == Device.PAD && !PhoneDisplay.overrides(extra) && !PhoneDisplay.panel(extra)) {
+            String display = Device.padDisplay(c);
+            if (display != null) {
+                cmd.add("--phone-display");
+                cmd.add(display);
+            }
+        }
         if (device.onePanel()) {
             // The picture drawn on the CPU is the lighter one (Gpu.start gave a host for the
             // wallpapers the same). Use the resolved scale, including Battery Saver and

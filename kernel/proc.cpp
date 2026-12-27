@@ -2203,6 +2203,7 @@ bool is_early_shed_idle_daemon(const char* path, const DirtyState& dirty, int64_
 }
 
 bool g_lean_memory = false;
+int g_lean_extensions = 4;
 
 IdleExitPolicy idle_exit_policy(int64_t uptime_ns, int64_t hidden_for_ns, int live_procs,
                                 bool is_mac, bool lean) {
@@ -2213,7 +2214,7 @@ IdleExitPolicy idle_exit_policy(int64_t uptime_ns, int64_t hidden_for_ns, int li
   // An iPhone Duo starts some 290 programs, 70 of them widget and wallpaper extensions run once
   // for their descriptions: 7 GB in all, 2 GB of it the extensions'.
   if (lean) {
-    if (uptime_ns < 25 * kSec || live_procs <= 60) return p;
+    if (uptime_ns < 25 * kSec || live_procs <= (g_lean_extensions > 1 ? 60 : 40)) return p;
     p.min_idle_ns = DirtyState::kIdleAfterNs;
     p.budget = 8;
     return p;
@@ -2529,9 +2530,6 @@ bool shed_picked_suspended_app(int32_t pid, pid_t host, int64_t expected_held_si
   return false;
 }
 
-// The suspended extensions --lean-memory keeps.
-constexpr int kLeanExtensions = 4;
-
 bool shed_picked_lean_extension(int32_t pid, pid_t host, int64_t expected_held_since_ns) {
   shm::Hold h(g->lock);
   Proc* p = by_pid(pid);
@@ -2781,12 +2779,12 @@ void shed_under_pressure() {
   };
   // Lean: widget and wallpaper extensions RunningBoard has suspended, but the few latest. iOS
   // starts one again when it wants it; ShedHistory leaves alone one that comes straight back.
-  if (g_lean_memory && uptime_ns >= 25000000000LL && next > kLeanExtensions) {
+  if (g_lean_memory && uptime_ns >= 25000000000LL && next > g_lean_extensions) {
     std::sort(lean_ext, lean_ext + next, [](const Victim& a, const Victim& b) {
       return a.stamp_ns < b.stamp_ns;
     });
     int killed = 0;
-    for (int i = 0; i < next - kLeanExtensions && killed < 8; ++i) {
+    for (int i = 0; i < next - g_lean_extensions && killed < 8; ++i) {
       if (now - lean_ext[i].stamp_ns < DirtyState::kIdleAfterNs) break;
       if (!history.may_shed(lean_ext[i].path, now, severe)) continue;
       if (!shed_picked_lean_extension(lean_ext[i].pid, lean_ext[i].host, lean_ext[i].stamp_ns)) continue;

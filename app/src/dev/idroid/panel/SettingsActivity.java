@@ -1652,6 +1652,29 @@ public final class SettingsActivity extends Activity {
                     prefs.getBoolean(PhoneDisplay.PIXEL_PERFECT, false),
                     (button, checked) -> prefs.edit().putBoolean(PhoneDisplay.PIXEL_PERFECT, checked).apply());
         }
+        if (current == Device.PAD) {
+            android.content.SharedPreferences prefs = getSharedPreferences(PhoneDisplay.PREFS, MODE_PRIVATE);
+            LinearLayout screen = group(getString(R.string.phone_display));
+            ui.switchRow(screen, getString(R.string.phone_any_shape), getString(R.string.phone_any_shape_detail),
+                    Device.anyShape(prefs),
+                    (button, checked) -> {
+                        prefs.edit().putBoolean(PhoneDisplay.ANY_SHAPE, checked).apply();
+                        hint = getString(R.string.phone_next_boot);
+                        render();
+                    });
+            if (Device.anyShape(prefs)) ui.switchRow(screen, getString(R.string.pad_light),
+                    getString(R.string.pad_light_detail), Device.padLight(this),
+                    (button, checked) -> {
+                        prefs.edit().putBoolean(PadDisplay.LIGHT, checked).apply();
+                        hint = getString(R.string.phone_next_boot);
+                        render();
+                    });
+            ui.footer(screen, hint != null ? hint : getString(R.string.display_next_boot));
+            ui.switchRow(group(null), getString(R.string.duo_fill), getString(R.string.duo_fill_detail),
+                    DuoDisplay.fills(this),
+                    (button, checked) -> getSharedPreferences("panel", MODE_PRIVATE).edit()
+                            .putBoolean(DuoDisplay.FILL, checked).apply());
+        }
         if (current.ios()) ui.switchRow(group(null), getString(R.string.lean_memory),
                 getString(R.string.lean_memory_detail), Kernel.leanMemory(this),
                 (button, checked) -> getSharedPreferences("panel", MODE_PRIVATE).edit()
