@@ -58,11 +58,11 @@ jobs:
       - name: Start it
         run: |
           for n in 1 2; do
-          (timeout -k 5 200 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --lean-memory --log missing /sbin/launchd > work/boot$n.log 2>&1; echo "exit $?") &
-          for t in 60 60 70; do sleep $t; echo "=== boot $n, $t more s"; free -m | head -2; python3 -I scripts/mem-snap.py work/boot$n.log; done
-          wait
+          (timeout -k 5 310 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --lean-memory --log missing /sbin/launchd > work/boot$n.log 2>&1; echo "exit $?") &
+          for t in 60 60 90 90; do sleep $t; echo "=== boot $n, $t more s"; free -m | head -2; python3 -I scripts/mem-snap.py work/boot$n.log; done
+          wait; pkill -9 ikernel || true; pkill -9 -f work/root || true; sleep 3; pgrep -c ikernel || true
           done
-          for n in 1 2; do grep -c 'idle-exit after' work/boot$n.log; grep 'idle-exit after' work/boot$n.log | sed -E 's/.*\(//; s/, host.*//; s/.*\///' | sort | uniq -c | sort -rn | head -40; done
+          for n in 1 2; do grep -c 'idle-exit after' work/boot$n.log || true; echo 'lean ext:'; grep 'lean memory' work/boot$n.log | sed -E 's/, host.*//; s/.*\///' | sort | uniq -c | sort -rn | head -60 || true; grep 'idle-exit after' work/boot$n.log | sed -E 's/.*\(//; s/, host.*//; s/.*\///' | sort | uniq -c | sort -rn | head -40 || true; done
           cp work/boot2.log work/boot.log
           wc -l work/boot.log
           echo "=== ended"; grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//; s/.*\///' | sort | uniq -c | sort -rn | head -40
