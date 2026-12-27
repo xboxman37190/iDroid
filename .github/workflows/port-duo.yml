@@ -62,7 +62,7 @@ jobs:
           for m in 780x1688@2 780x1232@2 1040x1376@2 1040x1664@2 780x1384@2; do
             (timeout -k 5 130 build/android/ikernel --root "$PWD/work/root" --panel-port 27042 --phone-display $m --system-env CA_DISABLE_ASYNCHRONOUS=1 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") &
             sleep 110; timeout 15 python3 tools/panel.py shot work/s.png || true
-            wait; grep -E "first swap|usage|fatal" work/boot.log | head -3
+            wait; pkill -9 ikernel || true; pkill -9 -f work/root || true; sleep 3; grep -E "first swap|usage|fatal" work/boot.log | head -3
             if [ -f work/s.png ]; then python3 -c "
           from PIL import Image; import base64,io
           i=Image.open('work/s.png').convert('RGB'); print(i.size); i.thumbnail((460,560)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
