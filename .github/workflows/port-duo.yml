@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {device: 'iPhone14,7', url: 'https://updates.cdn-apple.com/2026FallFCS/c88fcdd7-5c0b-4f57-81f3-42fc081327fc/iPhone14,7_27.2.1_24B156_Restore.ipsw'}
+          - {device: 'iPad14,1', url: 'https://updates.cdn-apple.com/2026FallFCS/3817acb0-03ca-45b0-9e74-e37622c5d7a6/iPad_Fall_2021_27.2.1_24B156_Restore.ipsw'}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -48,7 +48,7 @@ jobs:
           python3 -m pip install -q --break-system-packages pyimg4 || true
           scripts/build-fwprep.sh host
       - name: The new firmware
-        run: BOARD=d27ap python3 scripts/port-duo.py fetch '${{ matrix.url }}' work/new
+        run: BOARD=j310ap python3 scripts/port-duo.py fetch '${{ matrix.url }}' work/new
       - name: Prepare it as the app does
         run: |
           set -o pipefail
@@ -59,12 +59,12 @@ jobs:
         run: |
           pip install -q --break-system-packages pillow || true
           # cover of a Fold8, its inner screen, 16:10 tablet, 16:9 phone
-          for m in 920x1452@2 1120x1484@2 780x1384@2 920x1472@2; do
-            (timeout -k 5 130 build/android/ikernel --root "$PWD/work/root" --panel-port 27042 --phone-display $m --system-env CA_DISABLE_ASYNCHRONOUS=1 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") &
-            sleep 110; timeout 15 python3 tools/panel.py shot work/s.png || true
+          for m in 1488x1972@2 1440x2304@2 1280x2048@2 1488x2352@2; do
+            (timeout -k 5 190 build/android/ikernel --root "$PWD/work/root" --panel-port 27042 --lean-memory-most --phone-display $m --system-env CA_DISABLE_ASYNCHRONOUS=1 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") &
+            sleep 110; timeout 15 python3 tools/panel.py shot work/s.png || true; python3 -I scripts/mem-snap.py work/boot.log | grep '^MEM '; timeout 60 python3 tools/panel.py tap ${TAP:-0.5 0.5} sleep 25 shot work/s2.png || true; sleep 5
             wait; pkill -9 ikernel || true; pkill -9 -f work/root || true; sleep 3; grep -E "first swap|usage|fatal" work/boot.log | head -3
-            if [ -f work/s.png ]; then python3 -c "
+            for f in s s2; do if [ -f work/$f.png ]; then python3 -c "
           from PIL import Image; import base64,io
-          i=Image.open('work/s.png').convert('RGB'); print(i.size); i.thumbnail((460,560)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
-          t=base64.b64encode(b.getvalue()).decode(); print('SHOT $m BEGIN'); [print('S:'+t[k:k+200]) for k in range(0,len(t),200)]; print('SHOT END')"; rm work/s.png; fi
+          i=Image.open('work/$f.png').convert('RGB'); print(i.size); i.thumbnail((460,560)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
+          t=base64.b64encode(b.getvalue()).decode(); print('SHOT $m-$f BEGIN'); [print('S:'+t[k:k+200]) for k in range(0,len(t),200)]; print('SHOT END')"; rm work/$f.png; fi; done
           done
