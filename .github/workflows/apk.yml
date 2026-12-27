@@ -73,7 +73,9 @@ jobs:
             scripts/test-ftvc.sh tests/host/FtvcEncoderTest.m tests/host/ftvctimingtest.c \
             scripts/build-gpu.sh gpu/env.sh gpu/sources.lock gpu/patches/reims-vgpu gpu/bundle)
           [ -n "$INPUTS" ]
-          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          # A fork's parts are upstream's APK's (ios-upstream): "-up3" since that job takes the
+          # pkgclient, the Mac's input daemon and the gamepad plug-in too, so older kept ones go.
+          echo "key=ios-xcode-${XCODE_VERSION}-$(printf '%s\n' "$INPUTS" | sha256sum | cut -d' ' -f1)${{ github.repository != 'tiann/iDroid' && '-up3' || '' }}" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@v6
         id: kept
         with:
@@ -83,7 +85,7 @@ jobs:
 
   ios:
     needs: ios-kept
-    if: needs.ios-kept.outputs.hit != 'true'
+    if: needs.ios-kept.outputs.hit != 'true' && github.repository == 'tiann/iDroid'
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -139,12 +141,75 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+  # A fork has no xcode-27 runner. Its iOS side (guest/, the Metal bundles) is upstream's as merged,
+  # so it is taken from upstream's APK of that commit (IOS_APK, by default its beta, whose tag names
+  # the commit) and packed as the ios job packs it; the host side is built here as usual.
+  ios-upstream:
+    needs: ios-kept
+    if: needs.ios-kept.outputs.hit != 'true' && github.repository != 'tiann/iDroid'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      IOS_APK: ${{ vars.IOS_APK || 'https://github.com/tiann/iDroid/releases/download/beta/iDroid-beta.apk' }}
+    steps:
+      - name: Upstream's APK
+        run: |
+          curl -fsSL --retry 3 -o upstream.apk "$IOS_APK"
+          mkdir up && (cd up && unzip -q ../upstream.apk 'assets/*')
+          ls -R up/assets | head -50
+      - name: Pack
+        run: |
+          B=parts; A=up/assets
+          mkdir -p $B/camera $B/guest-audio $B/guest-audio-mac $B/guest-gamepad $B/guest-installer $B/guest-dns \
+            $B/guest-location $B/guest-airplay $B/guest-cellular $B/guest-stopwatch \
+            $B/gpu/bundle $B/gpu/bundle-watch $B/gpu/bundle-mac
+          cp $A/camera/ISP.mediacapture $A/daemons/idroid-camera-zoom.dylib $B/camera/
+          cp $A/airplay/H264H7.videoencoder $B/guest-airplay/
+          cp $A/cellular/idroid-cellular $B/guest-cellular/
+          cp -R $A/native-clock-phone $A/native-clock-watch $B/guest-stopwatch/
+          cp -R $A/audio/iDroidAudio.driver $B/guest-audio/
+          cp -R $A/audio-mac/iDroidAudio.driver $B/guest-audio-mac/
+          cp $A/daemons/idroid-installd $A/daemons/idroid-pkgclient $A/daemons/idroid-map-snapshot.dylib \
+            $A/daemons/idroid-sensors.dylib $A/daemons/idroid-airdrop.dylib \
+            $A/daemons/idroid-status-bar.dylib $A/daemons-mac/idroid-mac-input $B/guest-installer/
+          cp -R $A/gamepad/GamepadOutput.plugin $B/guest-gamepad/
+          mkdir -p $B/guest-installer/share && cp -R $A/share/Payload $B/guest-installer/share/
+          cp $A/daemons/idroid-dns $B/guest-dns/
+          cp $A/daemons-mac/idroid-dns $B/guest-dns/idroid-dns-mac
+          cp $A/daemons/idroid-location $B/guest-location/
+          cp -R $A/gpu/reims-graphics.bundle $B/gpu/bundle/
+          cp -R $A/gpu-watch/reims-graphics.bundle $B/gpu/bundle-watch/
+          cp -R $A/gpu-mac/reims-graphics.bundle $B/gpu/bundle-mac/
+          # An APK keeps no modes: the programs are executable again.
+          chmod -R u+rwX,go+rX $B
+          chmod 755 $B/guest-installer/idroid-* $B/guest-dns/idroid-dns* $B/guest-location/idroid-location \
+            $B/guest-cellular/idroid-cellular $B/guest-airplay/H264H7.videoencoder \
+            $B/guest-audio/iDroidAudio.driver/iDroidAudio \
+            $B/guest-audio-mac/iDroidAudio.driver/Contents/MacOS/iDroidAudio \
+            $B/gpu/bundle/reims-graphics.bundle/reims-graphics $B/gpu/bundle-watch/reims-graphics.bundle/reims-graphics \
+            $B/gpu/bundle-mac/reims-graphics.bundle/Contents/MacOS/reims-graphics \
+            $B/guest-installer/share/Payload/Install.app/Install $B/guest-gamepad/GamepadOutput.plugin/GamepadOutput
+          find $B/guest-installer/share/Payload -path '*.appex/*' -type f ! -name '*.plist' ! -name CodeResources \
+            -exec chmod 755 {} +
+          mkdir -p build/ios
+          tar -cf build/ios/ios.tar -C $B camera guest-airplay guest-audio guest-audio-mac guest-gamepad guest-installer guest-dns \
+            guest-location guest-cellular guest-stopwatch gpu/bundle/reims-graphics.bundle gpu/bundle-watch/reims-graphics.bundle \
+            gpu/bundle-mac/reims-graphics.bundle
+          ls -l build/ios
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ios
+          path: build/ios/
+          retention-days: 1
+          if-no-files-found: error
+
   build:
-    needs: [ios-kept, ios]
+    needs: [ios-kept, ios, ios-upstream]
     # ios skipped is the kept parts found; without this a skipped need skips this.
     if: >-
       !cancelled() && needs.ios-kept.result == 'success'
       && (needs.ios.result == 'success' || needs.ios.result == 'skipped')
+      && (needs.ios-upstream.result == 'success' || needs.ios-upstream.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     outputs:
