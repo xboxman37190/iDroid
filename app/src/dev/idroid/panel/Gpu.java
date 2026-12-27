@@ -255,12 +255,14 @@ final class Gpu {
                     // One window for its two panels, of the larger's size: the host fills it with the
                     // picture of whichever is shown, and the layer gives that its shape back (PanelView).
                     Collections.addAll(cmd, "--mode", DuoDisplay.INNER[0] + "x" + DuoDisplay.INNER[1]);
-                    cmd.add("--hold-clock");  // the GPU's clock up from the touch (gpu_clock.hpp)
                 } else if (device != Device.WATCH) {
                     int[] panel = panel(home);
                     if (panel != null)
                         Collections.addAll(cmd, "--mode", panel[0] + "x" + panel[1]);
                 }
+                // The GPU's clock up from the touch, whichever system runs (gpu_clock.hpp; an Adreno's
+                // alone, and nothing on another).
+                cmd.add("--hold-clock");
                 if (a.probe != Probe.SERVICES)
                     Collections.addAll(cmd, "--display", libs + "/libidroidrelay.so");
                 String socket = newSocket(false);

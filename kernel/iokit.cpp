@@ -5738,6 +5738,7 @@ void input_from_host(const hostlink::Input& in) {
     return;
   }
   if (in.kind == hostlink::Input::kTouch || in.kind == hostlink::Input::kTrackpad) {
+    gpu::touched();  // also a Mac's trackpad and a remote's surface
     HidService* d = in.kind == hostlink::Input::kTouch ? panel_touchscreen() : nullptr;
     if (d) {
       if (!d->queue || !d->notify_port || in.a >= 5) return;
@@ -5753,7 +5754,6 @@ void input_from_host(const hostlink::Input& in) {
       } else if (f.down && f.node != d->node) {
         if (HidService* was = hid_service(f.node)) d = was;
       }
-      gpu::touched();
       touch_from_host(*d, in.a, in.b, in.x, in.y, in.time_ns);
     } else {
       if (in.kind == hostlink::Input::kTouch) {

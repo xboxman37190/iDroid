@@ -30,6 +30,12 @@ jobs:
     needs: ikernel
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {device: 'iPhone19,4', url: 'https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw'}
+          - {device: 'iPhone19,4-24C101', url: 'https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/iPhone19,4_27.3.1_24C101_Restore.ipsw'}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -43,18 +49,21 @@ jobs:
           python3 -m pip install -q --break-system-packages pyimg4 || true
           scripts/build-fwprep.sh host
       - name: The new firmware
-        run: python3 scripts/port-duo.py fetch "$NEW_URL" work/new
+        run: python3 scripts/port-duo.py fetch '${{ matrix.url }}' work/new
       - name: Prepare it as the app does
         run: |
           set -o pipefail
-          build/host/fwprep install -firmware "$PWD/work/new" -root "$PWD/work/root" -ikernel "$PWD/build/android/ikernel" -device iPhone19,4-24C101 2>&1 | grep -v '^progress ' | tail -60
+          build/host/fwprep install -firmware "$PWD/work/new" -root "$PWD/work/root" -ikernel "$PWD/build/android/ikernel" -device '${{ matrix.device }}' 2>&1 | grep -v '^progress ' | tail -60
           df -h /
           cat work/root/System/Library/Caches/idroid/identity 2>/dev/null || find work/root/System/Library/Caches/idroid -maxdepth 1 | head
       - name: Start it
         run: |
           (timeout -k 5 150 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
           wc -l work/boot.log
-          grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//' | sort | uniq -c | sort -rn | head -60
-          echo "--- missing"
-          grep -iE 'missing|unknown|unhandled|not known|fatal|no plain' work/boot.log | sed -E 's/0x[0-9a-f]+/X/g; s/[0-9]+/N/g' | sort | uniq -c | sort -rn | cut -c1-220 | head -60
-          echo "--- last"; tail -15 work/boot.log | cut -c1-220
+          echo "=== ended"; grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//; s/.*\///' | sort | uniq -c | sort -rn | head -40
+          echo "=== signatures"
+          grep -E '^IOConnectCall (IOSurfaceRoot|IOMobileFramebufferShim|Rgfx|IOHID)' work/boot.log | sort | uniq -c | sort -k3,3 -k7,7n | awk '{print "SIG", $0}' | head -170
+          echo "=== refused"
+          grep -E 'method [0-9]+ -> |-> 0xe0' work/boot.log | sed -E 's/0x[0-9a-f]{6,}/X/g' | sort | uniq -c | sort -rn | cut -c1-200 | head -60
+          echo "=== swaps"; grep -E 'SwapEnd state|first swap' work/boot.log | cut -c1-700 | head -4
+          echo "=== kernel"; grep -iE '^ikernel: ' work/boot.log | sed -E 's/[0-9]+/N/g' | sort | uniq -c | sort -rn | cut -c1-200 | head -40
