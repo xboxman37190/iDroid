@@ -851,6 +851,8 @@ final class Gpu {
         float allowed = allowedRate(c, device, a.small);
         int limit = RefreshMode.current(c).hz;
         if (limit > 0 && allowed > limit) allowed = limit;
+        // The iPad with the lighter picture is for a slow GPU: an even 60 Hz, not an uneven 90.
+        if (device == Device.PAD && allowed > 60 && Device.padLight(c)) allowed = 60;
         if (allowed >= 10) Collections.addAll(o, "--refresh", String.valueOf(Math.round(allowed)));
         return o;
     }

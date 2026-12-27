@@ -456,6 +456,8 @@
     <string name="phone_any_shape_detail">iOS takes the shape of the screen in use as it starts: a tall phone, a foldable or a tablet. Off keeps the iPhone\'s shape</string>
     <string name="lean_memory">Save memory</string>
     <string name="lean_memory_detail">Ends widgets, wallpapers and services iOS has set aside sooner. Recommended with 12 GB of memory or less. Takes effect at the next start</string>
+    <string name="pad_light">Lighter picture</string>
+    <string name="pad_light_detail">Draws fewer pixels, at up to 60 Hz: smoother on a tablet with a slower processor, a little less sharp</string>
     <string name="duo_fill">Fill the screen</string>
     <string name="duo_fill_detail">Stretches the picture a little in place of black bars. Off keeps the iPhone\'s exact shape.</string>
 </resources>

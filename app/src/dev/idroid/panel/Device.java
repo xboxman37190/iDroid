@@ -317,6 +317,23 @@ enum Device {
                 Math.min(w, h), longSide, navigation, immersive, anyShape(prefs));
     }
 
+    /** Whether the iPad draws fewer pixels: as chosen, or on a device with little memory, whose GPU is small too. */
+    static boolean padLight(Context c) {
+        return c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE)
+                .getBoolean(PadDisplay.LIGHT, Kernel.memory(c) < Kernel.LITTLE_MEMORY);
+    }
+
+    /** The iPad's --phone-display for this screen; null for the iPad mini's own. */
+    static String padDisplay(Context c) {
+        if (!anyShape(c.getSharedPreferences(PhoneDisplay.PREFS, Context.MODE_PRIVATE))) return null;
+        android.view.Display d = c.getSystemService(android.hardware.display.DisplayManager.class)
+                .getDisplay(android.view.Display.DEFAULT_DISPLAY);
+        android.view.Display.Mode mode = d == null ? null : d.getMode();
+        if (mode == null) return null;
+        int w = mode.getPhysicalWidth(), h = mode.getPhysicalHeight();
+        return PadDisplay.spec(Math.min(w, h), Math.max(w, h), padLight(c));
+    }
+
     /** {@link PhoneDisplay#cameraHole} of this phone, for a picture that begins at the panel's top. */
     @SuppressWarnings("deprecation")
     static String cameraHole(Context c, PhoneDisplay display) {

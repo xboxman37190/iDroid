@@ -421,6 +421,8 @@
     <string name="phone_any_shape_detail">iOS prend la forme de l\'écran utilisé au démarrage : téléphone allongé, pliable ou tablette. Désactivé : forme de l\'iPhone</string>
     <string name="lean_memory">Économiser la mémoire</string>
     <string name="lean_memory_detail">Ferme plus tôt les widgets, fonds d\'écran et services qu\'iOS a mis de côté. Conseillé avec 12 Go de mémoire ou moins. Prend effet au prochain démarrage</string>
+    <string name="pad_light">Image allégée</string>
+    <string name="pad_light_detail">Dessine moins de pixels, à 60 Hz au plus : plus fluide sur une tablette au processeur modeste, un peu moins net</string>
     <string name="duo_fill">Remplir l\'écran</string>
     <string name="duo_fill_detail">Étire légèrement l\'image au lieu d\'afficher des bandes noires. Désactivé : proportions exactes de l\'iPhone.</string>
 </resources>
