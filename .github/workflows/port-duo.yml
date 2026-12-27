@@ -34,7 +34,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {device: 'iPhone19,4', url: 'https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw'}
           - {device: 'iPhone19,4-24C101', url: 'https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/iPhone19,4_27.3.1_24C101_Restore.ipsw'}
     steps:
       - uses: actions/checkout@v7
@@ -58,7 +57,13 @@ jobs:
           cat work/root/System/Library/Caches/idroid/identity 2>/dev/null || find work/root/System/Library/Caches/idroid -maxdepth 1 | head
       - name: Start it
         run: |
-          (timeout -k 5 150 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
+          for n in 1 2; do
+          (timeout -k 5 200 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --lean-memory --log missing /sbin/launchd > work/boot$n.log 2>&1; echo "exit $?") &
+          for t in 60 60 70; do sleep $t; echo "=== boot $n, $t more s"; free -m | head -2; python3 -I scripts/mem-snap.py work/boot$n.log; done
+          wait
+          done
+          for n in 1 2; do grep -c 'idle-exit after' work/boot$n.log; grep 'idle-exit after' work/boot$n.log | sed -E 's/.*\(//; s/, host.*//; s/.*\///' | sort | uniq -c | sort -rn | head -40; done
+          cp work/boot2.log work/boot.log
           wc -l work/boot.log
           echo "=== ended"; grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//; s/.*\///' | sort | uniq -c | sort -rn | head -40
           echo "=== signatures"
