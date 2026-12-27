@@ -59,7 +59,7 @@ jobs:
         run: |
           pip install -q --break-system-packages pillow || true
           # cover of a Fold8, its inner screen, 16:10 tablet, 16:9 phone
-          for m in 780x1688@2 780x1232@2 1040x1376@2 1040x1664@2 780x1384@2; do
+          for m in 920x1452@2 1120x1484@2 780x1384@2 920x1472@2; do
             (timeout -k 5 130 build/android/ikernel --root "$PWD/work/root" --panel-port 27042 --phone-display $m --system-env CA_DISABLE_ASYNCHRONOUS=1 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") &
             sleep 110; timeout 15 python3 tools/panel.py shot work/s.png || true
             wait; pkill -9 ikernel || true; pkill -9 -f work/root || true; sleep 3; grep -E "first swap|usage|fatal" work/boot.log | head -3
