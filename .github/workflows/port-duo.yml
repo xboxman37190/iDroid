@@ -59,12 +59,12 @@ jobs:
         run: |
           pip install -q --break-system-packages pillow || true
           # cover of a Fold8, its inner screen, 16:10 tablet, 16:9 phone
-          for m in 1488x1972@2 1440x2304@2 1280x2048@2 1488x2352@2; do
+          for m in 1668x2212@2 1848x2448@2 1620x2148@2 1440x2304@2 1488x2352@2 1360x2176@2; do
             (timeout -k 5 190 build/android/ikernel --root "$PWD/work/root" --panel-port 27042 --lean-memory-most --phone-display $m --system-env CA_DISABLE_ASYNCHRONOUS=1 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") &
-            sleep 110; timeout 15 python3 tools/panel.py shot work/s.png || true; python3 -I scripts/mem-snap.py work/boot.log | grep '^MEM '; timeout 60 python3 tools/panel.py tap ${TAP:-0.5 0.5} sleep 25 shot work/s2.png || true; sleep 5
+            sleep 110; timeout 15 python3 tools/panel.py shot work/s.png || true; python3 -I scripts/mem-snap.py work/boot.log | grep '^MEM '; timeout 40 python3 scripts/orient.py 3 || true; timeout 20 python3 tools/panel.py shot work/s2.png || true
             wait; pkill -9 ikernel || true; pkill -9 -f work/root || true; sleep 3; grep -E "first swap|usage|fatal" work/boot.log | head -3
             for f in s s2; do if [ -f work/$f.png ]; then python3 -c "
           from PIL import Image; import base64,io
-          i=Image.open('work/$f.png').convert('RGB'); print(i.size); i.thumbnail((460,560)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
+          i=Image.open('work/$f.png').convert('RGB'); i=i.rotate(90,expand=True) if '$f'=='s2' else i; print(i.size); i.thumbnail((460,560)); b=io.BytesIO(); i.save(b,'JPEG',quality=60)
           t=base64.b64encode(b.getvalue()).decode(); print('SHOT $m-$f BEGIN'); [print('S:'+t[k:k+200]) for k in range(0,len(t),200)]; print('SHOT END')"; rm work/$f.png; fi; done
           done
