@@ -34,8 +34,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {device: 'iPhone19,4', url: 'https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw'}
-          - {device: 'iPhone19,4-24C101', url: 'https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/iPhone19,4_27.3.1_24C101_Restore.ipsw'}
+          - {device: 'iPhone17,3', board: d47ap, url: 'https://updates.cdn-apple.com/2026FallFCS/f39d41c2-0a48-433b-9ff1-03f92aac808d/iPhone17,3_27.3.1_24C101_Restore.ipsw'}
+          - {device: 'iPhone19,2', board: v63ap, url: 'https://updates.cdn-apple.com/2026FallFCS/0c005b40-e91c-4d78-a2d3-0f4a00b8c40e/iPhone19,2,iPhone19,3,iPhone19,7_27.3.1_24C101_Restore.ipsw'}
+          - {device: 'iPhone19,4-24C101', board: v68ap, url: 'https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/iPhone19,4_27.3.1_24C101_Restore.ipsw'}
+    env: {BOARD: '${{ matrix.board }}'}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -58,7 +60,8 @@ jobs:
           cat work/root/System/Library/Caches/idroid/identity 2>/dev/null || find work/root/System/Library/Caches/idroid -maxdepth 1 | head
       - name: Start it
         run: |
-          (timeout -k 5 150 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
+          EXTRA=; [ '${{ matrix.board }}' = v68ap ] || EXTRA='--phone-display 1380x2178@3'
+          (timeout -k 5 170 build/android/ikernel --root "$PWD/work/root" --panel-port 0 --lean-memory $EXTRA --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
           wc -l work/boot.log
           echo "=== ended"; grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//; s/.*\///' | sort | uniq -c | sort -rn | head -40
           echo "=== signatures"
