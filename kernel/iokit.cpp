@@ -2719,16 +2719,21 @@ struct FrameInfo {
   FramePhase phase;
   FramePace pace;
   std::mutex lock;  // all of it
-  uint32_t* queue = nullptr;  // mapped in the guest
-  uint32_t notify_port = 0;   // the client's receive right, by name
-  uint32_t mask = 0;          // the values the client wants
-  bool on = false;            // the notification is
+  // Each display's client (an iPhone Duo has two displays, each with a timer of its own in the
+  // compositor): a swap's report goes to its display's, by the swap's id.
+  struct Client {
+    uint32_t* queue = nullptr;  // mapped in the guest
+    uint32_t notify_port = 0;   // the client's receive right, by name
+    uint32_t mask = 0;          // the values the client wants
+    bool on = false;            // the notification is
+  } clients[kDisplays];
   bool carried = false;       // a thread of this process carries the host's reports
   bool untold = false;        // the host has none to carry: the swaps it shows are told of here
   // The presentation time each of the last swaps asked for, to tell it back.
   struct Asked {
     uint32_t swap;
     uint64_t requested;
+    int display;
   } asked[64] = {};
   uint32_t asked_next = 0;
   static constexpr uint32_t kLeads = 15;
@@ -2741,10 +2746,9 @@ struct FrameInfo {
 FrameInfo g_frame_info;
 
 // Whether the display can tell when a swap was on the glass: where the GPU's host shows them.
-// Not with two built-in displays (an iPhone Duo's): the reports here are one queue, to one
-// client, of the swaps of the display shown, and those of the other one would go untold. Its
-// compositor's timer runs free there, as on a display that reports no timing.
-bool frame_info_told() { return gpu::has_host() && !gpu::kept_from_here() && !panel_width(1); }
+// (The swaps of a second built-in display that is not the one shown are told of with no time of
+// the glass: present_on.)
+bool frame_info_told() { return gpu::has_host() && !gpu::kept_from_here(); }
 
 // Whether the host tells nothing of the swaps it shows (carry_frame_info).
 bool frame_info_untold() {
@@ -2753,11 +2757,11 @@ bool frame_info_untold() {
 }
 
 // A swap was given: what it asked for is told back with its report.
-void frame_info_asked(uint32_t swap, uint64_t requested) {
+void frame_info_asked(uint32_t swap, uint64_t requested, int display) {
   FrameInfo& f = g_frame_info;
   std::lock_guard<std::mutex> hold(f.lock);
-  if (!f.on) return;
-  f.asked[f.asked_next++ % (sizeof f.asked / sizeof f.asked[0])] = {swap, requested};
+  if (!f.clients[display].on) return;
+  f.asked[f.asked_next++ % (sizeof f.asked / sizeof f.asked[0])] = {swap, requested, display};
 }
 
 // CLOCK_MONOTONIC nanoseconds as the guest's mach time: both run on the host's counter, and
@@ -2788,10 +2792,10 @@ uint64_t ns_of_mach_time(uint64_t mach) {
 // 2 ms at 60 Hz, and a refresh told longer ago says too little of where the screen's are now).
 // `*lead_ns`: how long before a refresh the screen's compositor takes its pictures, as
 // measured. 0 where nothing tells the swaps' times, or none was told yet.
-uint64_t frame_info_asked_glass(uint64_t requested, uint64_t period_ns, uint64_t* lead_ns) {
+uint64_t frame_info_asked_glass(int display, uint64_t requested, uint64_t period_ns, uint64_t* lead_ns) {
   FrameInfo& f = g_frame_info;
   std::lock_guard<std::mutex> hold(f.lock);
-  if (!f.on || !requested || !period_ns || !f.lead_ns || !f.glass_ns) return 0;
+  if (!f.clients[display].on || !requested || !period_ns || !f.lead_ns || !f.glass_ns) return 0;
   const uint64_t lead = g_glass_lead_us >= 0 ? static_cast<uint64_t>(g_glass_lead_us) * 1000 : f.phase.lead(f.lead_ns);
   uint64_t asked = ns_of_mach_time(requested) + lead;
   const uint64_t now_ns = frames_now_ns();
@@ -2810,7 +2814,13 @@ void frame_info_tell(uint32_t swap, uint64_t glass_ns, uint64_t lead_ns, uint64_
                      uint64_t delivery = 0) {
   FrameInfo& f = g_frame_info;
   std::lock_guard<std::mutex> hold(f.lock);
-  if (!f.on || !f.queue || !f.notify_port || !f.mask) return;
+  // A swap no longer among those asked is the shown display's: the host shows no other's.
+  int display = g_displays ? g_displays->shown.load(std::memory_order_acquire) : 0;
+  uint64_t requested = 0;
+  for (const FrameInfo::Asked& a : f.asked)
+    if (a.swap == swap) requested = a.requested, display = a.display;
+  const FrameInfo::Client& client = f.clients[display];
+  if (!client.on || !client.queue || !client.notify_port || !client.mask) return;
   const uint64_t hz = hostlink::g_refresh_hz > 0 ? static_cast<uint64_t>(hostlink::g_refresh_hz) : 60;
   const uint64_t now = commpage::absolute_time();
   uint64_t when;
@@ -2850,20 +2860,17 @@ void frame_info_tell(uint32_t swap, uint64_t glass_ns, uint64_t lead_ns, uint64_
   }
   if (when < f.told) when = f.told;
   f.told = when;
-  uint64_t requested = 0;
-  for (const FrameInfo::Asked& a : f.asked)
-    if (a.swap == swap) requested = a.requested;
   uint64_t words[2 + kFrameInfoCount] = {0, swap};
   uint32_t n = 2;
-  if (f.mask & kFramePresentation) words[0] |= kFramePresentation, words[n++] = when;
-  if ((f.mask & kFrameRequested) && requested) words[0] |= kFrameRequested, words[n++] = requested;
+  if (client.mask & kFramePresentation) words[0] |= kFramePresentation, words[n++] = when;
+  if ((client.mask & kFrameRequested) && requested) words[0] |= kFrameRequested, words[n++] = requested;
   if (log_on(Log::kFrames))
     logf("frame info: swap %u on the glass %lld us ago (lead %llu us, measured %llu), asked for %lld us after",
          swap, (long long)(now - when) * 1000000 / (long long)commpage::kFrequency,
          (unsigned long long)(!glass_ns ? 0 : g_glass_lead_us >= 0 ? g_glass_lead_us : f.phase.lead(f.lead_ns) / 1000),
          (unsigned long long)lead_ns / 1000,
          requested ? ((long long)requested - (long long)when) * 1000000 / (long long)commpage::kFrequency : 0);
-  data_queue_put(f.queue, kFrameInfoQueueSize, f.notify_port, words, n * 8);
+  data_queue_put(client.queue, kFrameInfoQueueSize, client.notify_port, words, n * 8);
 }
 
 // The swaps the host's screen has shown, each to its report, for as long as the process lives.
@@ -2898,14 +2905,16 @@ void* carry_frame_info(void*) {
 
 // The notification goes on or off. On, a thread of this process starts to carry the host's
 // reports, once.
-void frame_info_enable(bool on) {
+void frame_info_enable(int display, bool on) {
   FrameInfo& f = g_frame_info;
   std::lock_guard<std::mutex> hold(f.lock);
-  if (!on) {
+  f.clients[display].on = on;
+  bool any = false;
+  for (const FrameInfo::Client& c : f.clients) any |= c.on;
+  if (!any) {
     f.phase = {};
     f.pace = {};
   }
-  f.on = on;
   if (!on || f.carried || !frame_info_told()) return;
   pthread_t thread;
   if (create_host_thread(&thread, nullptr, carry_frame_info, nullptr) != 0) {
@@ -3150,7 +3159,10 @@ bool present(uint32_t swap_id, uint32_t surface_id, Swap* swap = nullptr, bool c
 bool present_on(int display, uint32_t swap_id, uint32_t surface_id, Swap* swap = nullptr, bool combine = false,
                 uint64_t not_before_ns = 0) {
   if (surface_id) g_display_surface[display].store(surface_id);
-  if (!shows(display)) return false;
+  if (!shows(display)) {
+    if (swap_id) frame_info_tell(swap_id, 0, 0);  // shown by nothing: its client is told so
+    return false;
+  }
   return present(swap_id, surface_id, swap, combine, not_before_ns);
 }
 
@@ -3396,7 +3408,8 @@ void* show_swaps(void*) {
     // (kernel/frame_pace.h): of a picture the host's display shows, whose times the screen tells.
     const uint64_t period_ns = hostlink::g_refresh_hz > 0 ? 1000000000ull / hostlink::g_refresh_hz : 0;
     uint64_t asked_ns = 0, lead_ns = 0, not_before_ns = 0;
-    if (g_frame_pace && !composed) asked_ns = frame_info_asked_glass(swap.requested, period_ns, &lead_ns);
+    if (g_frame_pace && !composed && swap.display == g_displays->shown.load(std::memory_order_acquire))
+      asked_ns = frame_info_asked_glass(swap.display, swap.requested, period_ns, &lead_ns);
     // A time far from the swap's own is no refresh its compositor drew it for.
     if (asked_ns + 2 * period_ns < swap.queued_ns || asked_ns > swap.queued_ns + 8 * period_ns + lead_ns) asked_ns = 0;
     uint32_t kept = 0;
@@ -3539,7 +3552,7 @@ uint64_t swap_event_name(uint32_t port) {
 }
 
 void swap_end(Swap swap) {
-  frame_info_asked(swap.id, swap.requested);
+  frame_info_asked(swap.id, swap.requested, swap.display);
   std::unique_lock<std::mutex> hold(g_swaps_lock);
   if (g_swaps_pid != getpid()) {
     // No thread of this process shows swaps (yet, or it was a fork's parent's).
@@ -6937,16 +6950,17 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           out.ret = kIOReturnUnsupported;
           return true;
         }
-        if (!g_frame_info.queue) {
+        uint32_t*& queue = g_frame_info.clients[display_of(c.node)].queue;
+        if (!queue) {
           uint64_t addr = 0;
           if (vm::map_anon(&addr, kFrameInfoQueueBytes, 0, 1 /*ANYWHERE*/, PROT_READ | PROT_WRITE) != 0) {
             out.ret = kIOReturnNoMemory;
             return true;
           }
-          g_frame_info.queue = reinterpret_cast<uint32_t*>(addr);
-          g_frame_info.queue[0] = kFrameInfoQueueSize;
+          queue = reinterpret_cast<uint32_t*>(addr);
+          queue[0] = kFrameInfoQueueSize;
         }
-        out.u64(reinterpret_cast<uint64_t>(g_frame_info.queue));
+        out.u64(reinterpret_cast<uint64_t>(queue));
         out.u64(kFrameInfoQueueBytes);
         return true;
       }
@@ -7022,7 +7036,7 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
         if (opening) open_input(d);
       } else if (conn && g_nodes[conn->node].cls == "IOMobileFramebufferShim" && rd.u32() == kFrameInfoType) {
         std::lock_guard<std::mutex> hold(g_frame_info.lock);
-        g_frame_info.notify_port = rq.nports ? rq.ports[0] : 0;
+        g_frame_info.clients[display_of(conn->node)].notify_port = rq.nports ? rq.ports[0] : 0;
       }
       return true;
     case 2828: case 2821: case 2816: case 2832: case 2890: case 2851:
@@ -7629,9 +7643,9 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
           }
         } else if (selector == 73 && scalars.size() >= 2 && scalars[0] == kFrameInfoType) {  // frame info: the values wanted
           std::lock_guard<std::mutex> hold(g_frame_info.lock);
-          g_frame_info.mask = static_cast<uint32_t>(scalars[1]) & ((1u << kFrameInfoCount) - 1);
+          g_frame_info.clients[display].mask = static_cast<uint32_t>(scalars[1]) & ((1u << kFrameInfoCount) - 1);
         } else if (selector == 72 && scalars.size() >= 3 && scalars[2] == kFrameInfoType) {  // frame info: on or off
-          frame_info_enable(scalars[0] != 0);
+          frame_info_enable(display, scalars[0] != 0);
         } else if (selector == 4 && scalar_out >= 1) {  // SwapBegin -> swap id
           static uint32_t swap_id = 0;
           oscal[0] = ++swap_id;

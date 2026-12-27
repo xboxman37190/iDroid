@@ -893,7 +893,7 @@ public class MainActivity extends Activity {
      * iPad, Watch, and Mac guests preserve their existing right-edge Back behavior.
      */
     static boolean rightEdgeForwardsToIos(android.content.Context c) {
-        return Device.current(c) == Device.PHONE
+        return Device.current(c).iphone()
                 && !c.getSharedPreferences("panel", MODE_PRIVATE).getBoolean(RIGHT_EDGE_HOME, true);
     }
 

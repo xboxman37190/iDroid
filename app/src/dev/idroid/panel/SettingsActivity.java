@@ -1832,7 +1832,7 @@ public final class SettingsActivity extends Activity {
                         });
             }
         }
-        if (current == Device.PHONE) {
+        if (current.iphone()) {
             android.content.SharedPreferences prefs = getSharedPreferences("panel", MODE_PRIVATE);
             boolean rightHome = prefs.getBoolean(MainActivity.RIGHT_EDGE_HOME, true);
             ui.switchRow(g, getString(R.string.settings_right_edge_home),
@@ -1842,7 +1842,7 @@ public final class SettingsActivity extends Activity {
                         button.post(this::render);
                     });
             boolean pinScreen = prefs.getBoolean(MainActivity.PIN_SCREEN, false);
-            ui.switchRow(g, getString(R.string.settings_pin_screen),
+            if (current == Device.PHONE) ui.switchRow(g, getString(R.string.settings_pin_screen),
                     getString(pinScreen ? R.string.settings_pin_screen_on : R.string.settings_pin_screen_off),
                     pinScreen, (button, checked) -> {
                         prefs.edit().putBoolean(MainActivity.PIN_SCREEN, checked).apply();
