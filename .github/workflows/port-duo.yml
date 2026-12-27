@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Looks at another build of the iPhone Duo's iOS: what iDroid has to know of it
+# (scripts/port-duo.py), and whether fwprep prepares it and ikernel runs its programs. Nothing
+# of the firmware is kept: no artifact, no cache, and the log has names, sizes and addresses.
+name: Port iPhone Duo
+on:
+  push:
+    branches: ['port/**']
+permissions:
+  contents: read
+env:
+  NDK_VERSION: 29.0.14206865
+  OLD_URL: https://updates.cdn-apple.com/2026FallFCS/a553d457-a2b6-4b9d-86f9-2f9d67631fd6/iPhone19,4_27.2.1_24B91034_Restore.ipsw
+  NEW_URL: https://updates.cdn-apple.com/2026FallFCS/846e696e-ebd5-4bd7-8099-b33c9361b3a7/iPhone19,4_27.3.1_24C101_Restore.ipsw
+jobs:
+  ikernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          NDK="$ANDROID_HOME/ndk/$NDK_VERSION"
+          [ -d "$NDK" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" >/dev/null
+          command -v ninja >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q ninja-build; }
+          ANDROID_NDK="$NDK" scripts/build.sh
+      - uses: actions/upload-artifact@v7
+        with: {name: ikernel, path: build/android/ikernel, retention-days: 1}
+  port:
+    needs: ikernel
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with: {go-version-file: tools/fwprep/go.mod, cache-dependency-path: tools/fwprep/go.sum}
+      - uses: actions/download-artifact@v8
+        with: {name: ikernel, path: build/android}
+      - name: Tools
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h / ; chmod 755 build/android/ikernel
+          python3 -m pip install -q --break-system-packages pyimg4 || true
+          scripts/build-fwprep.sh host
+      - name: The new firmware
+        run: python3 scripts/port-duo.py fetch "$NEW_URL" work/new
+      - name: Clock literals
+        run: |
+          mkdir -p work/old
+          python3 -c "
+          import importlib.util, subprocess, sys, os
+          src = open('scripts/port-duo.py').read().split('\nif sys.argv[1]')[0]
+          g = {}; exec(src, g)
+          u = os.environ['OLD_URL']; s, z = g['directory'](u); m = z['141-28400-104.dmg.aea']; at = g['data_at'](u, m)
+          subprocess.run(['curl','-fsS','--retry','5','-r',f'{at}-{at+m[2]-1}','-o','work/old/cryptex.dmg.aea',u], check=True)"
+          C=System/Library/Caches/com.apple.dyld
+          NEWC=work/new/$(python3 -c "import json;print(json.load(open('work/new/info.json'))['cryptex']['name'])")
+          build/host/fwprep extract work/old/cryptex.dmg.aea work/oldc $C | tail -1
+          rm -f work/old/cryptex.dmg.aea
+          build/host/fwprep extract "$NEWC" work/newc $C | tail -1
+          O=$(dirname "$(find work/oldc -name dyld_shared_cache_arm64e_x1 | head -1)"); N=$(dirname "$(find work/newc -name 'dyld_shared_cache_arm64e*' ! -name '*.*' | head -1)")
+          ls "$N" | head -3; ls "$N" | wc -l
+          python3 scripts/port-duo.py literals "$O" "$N" | tee work/literals.txt
+          rm -rf work/oldc work/newc; df -h /
+      - name: Prepare it as the app does
+        run: |
+          python3 - <<'P'
+          import json, re
+          i = json.load(open('work/new/info.json'))
+          a = i.get('app')
+          row = '\t"iPhone19,4-next": {%d, "%s", %d, "%s", %d, "%s", %d, "%s", %d, "", 0},\n' % (
+              i['ipswSize'], i['system']['name'], i['system']['size'], i['cryptex']['name'], i['cryptex']['size'],
+              a['name'] if a else '', a['size'] if a else 0, i['tree']['name'].split('/')[-1], i['tree']['size'])
+          print(row)
+          p = 'tools/fwprep/install.go'; s = open(p).read()
+          s = s.replace('var firmwares = map[string]firmwareSet{\n', 'var firmwares = map[string]firmwareSet{\n' + row, 1); open(p, 'w').write(s)
+          u = re.search(r'^uuid (\w+)', open('work/literals.txt').read(), re.M).group(1)
+          p = 'tools/fwprep/cache.go'; s = open(p).read()
+          s = s.replace('var patchesByCache = map[string][]codePatch{\n', 'var patchesByCache = map[string][]codePatch{\n\t"%s": nil,\n' % u, 1); open(p, 'w').write(s)
+          P
+          scripts/build-fwprep.sh host
+          set -o pipefail
+          build/host/fwprep install -firmware work/new -root work/root -ikernel "$PWD/build/android/ikernel" -device iPhone19,4-next 2>&1 | grep -v '^progress ' | tail -60
+          df -h /
+          cat work/root/System/Library/Caches/idroid/identity 2>/dev/null || find work/root/System/Library/Caches/idroid -maxdepth 1 | head
+      - name: Start it
+        run: |
+          (timeout -k 5 150 build/android/ikernel --root work/root --panel-port 0 --log missing /sbin/launchd > work/boot.log 2>&1; echo "exit $?") || true
+          wc -l work/boot.log
+          grep -oE '\(/[^,)]*, host [0-9]+\) (ended|exits|crash|trap|abort)[^:]*(: signal [0-9]+)?' work/boot.log | sed 's/, host [0-9]*//' | sort | uniq -c | sort -rn | head -60
+          echo "--- missing"
+          grep -iE 'missing|unknown|unhandled|not known|fatal|no plain' work/boot.log | sed -E 's/0x[0-9a-f]+/X/g; s/[0-9]+/N/g' | sort | uniq -c | sort -rn | cut -c1-220 | head -60
+          echo "--- last"; tail -15 work/boot.log | cut -c1-220
