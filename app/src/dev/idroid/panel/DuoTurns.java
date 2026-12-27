@@ -38,6 +38,16 @@ final class DuoTurns {
     }
 
     /**
+     * Whether the inner panel is the one to show: on the unfolded screen (`unfoldedScreen`) as it
+     * lies wide (its sides as Android has it turned now). iOS draws the inner panel only wide: on
+     * the unfolded screen held upright its picture would lie on its side, so iOS shows the outer
+     * panel there, upright and nearly the screen's shape. (As NikOneQ/iDroid-Duo does.)
+     */
+    static boolean innerPanel(boolean unfoldedScreen, int width, int height) {
+        return unfoldedScreen && width > height;
+    }
+
+    /**
      * The unfolded screen's quarter turns held open like a book, as PanelView counts them (from
      * portrait: a screen whose own way up is landscape is a quarter turn at Surface.ROTATION_0),
      * from its sides its own way up and the folded screen's longer side (any one length unit).

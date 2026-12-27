@@ -57,13 +57,38 @@ final class DuoHinge implements SensorEventListener {
         // What the hinge did meanwhile is not seen: neither its angle nor a move of the screen.
         degrees = -1;
         lastScreen = -1;
+        main.removeCallbacks(changed);
+        said = -1;
+    }
+
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+    private float said = -1;  // what iOS was last told; -1: nothing since start
+    /** The most the angle moves at once, and how soon the next step comes. */
+    private static final float LEAP = 30f, STEP = 12f;
+    private static final long STEP_MS = 8;
+
+    /**
+     * The angle to tell iOS now, on its way to where it is to be (goal): as the unfolded screen is
+     * turned, iOS moves to the other panel with no fold of the hand's, and a leap from flat to
+     * shut does not always make it. It hears the angles between, a tenth of a second of them.
+     */
+    float told(boolean inner) {
+        float goal = goal(inner);
+        main.removeCallbacks(changed);
+        if (said < 0 || Math.abs(goal - said) <= LEAP) {
+            said = goal;
+        } else {
+            said += goal > said ? STEP : -STEP;
+            main.postDelayed(changed, STEP_MS);
+        }
+        return said;
     }
 
     /**
      * The angle to tell iOS with the inner panel to show (`inner`: the unfolded screen in use)
      * or the outer one. Where Android moves to the other screen, the angle it does so at is kept.
      */
-    float told(boolean inner) {
+    private float goal(boolean inner) {
         float d = degrees;
         if (d < 0) return inner ? 180f : 0f;
         int screen = DuoDisplay.onUnfoldedScreen(context) ? 1 : 0;
@@ -76,6 +101,7 @@ final class DuoHinge implements SensorEventListener {
             if (d <= closesAt) return INNER_FROM;
             return Math.min(180f, Math.round(INNER_FROM + (d - closesAt) * (180f - INNER_FROM) / (180f - closesAt)));
         }
+        if (screen == 1) return 0f;  // the unfolded screen held upright: the outer panel, as if shut
         if (d >= opensAt) return OUTER_TO;
         return Math.round(d * OUTER_TO / opensAt);
     }

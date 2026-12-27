@@ -27,7 +27,7 @@ final class DuoDisplay {
      */
     static final String FILL = "duo-fill";
     /** The most of the screen's height the bars may take for the picture to be stretched over them. */
-    static final float FILL_MOST = 0.10f;
+    static final float FILL_MOST = 0.12f;
 
     static boolean fills(Context c) {
         return c.getSharedPreferences("panel", Context.MODE_PRIVATE).getBoolean(FILL, true);
@@ -47,9 +47,19 @@ final class DuoDisplay {
         return DuoTurns.unfoldedScreen(shorter, (m.xdpi + m.ydpi) / 2f, density);
     }
 
-    /** The panel iOS shows now: the inner one on the unfolded screen, the outer one on the folded. */
+    /** Whether iOS is to show its inner panel now (DuoTurns.innerPanel). */
+    static boolean innerPanel(Context c) {
+        DisplayManager dm = c.getSystemService(DisplayManager.class);
+        Display shown = dm != null ? dm.getDisplay(Display.DEFAULT_DISPLAY) : null;
+        DisplayMetrics m = new DisplayMetrics();
+        if (shown != null) shown.getRealMetrics(m);
+        else m = c.getResources().getDisplayMetrics();
+        return DuoTurns.innerPanel(onUnfoldedScreen(c), m.widthPixels, m.heightPixels);
+    }
+
+    /** The panel iOS shows now: the inner one on the unfolded screen lying wide, else the outer one. */
     static int[] shown(Context c) {
-        return onUnfoldedScreen(c) ? INNER : OUTER;
+        return innerPanel(c) ? INNER : OUTER;
     }
 
     /**
@@ -71,7 +81,7 @@ final class DuoDisplay {
         }
         int book = DuoTurns.bookTurns(prefs.getFloat(UNFOLDED_WIDTH, 0f), prefs.getFloat(UNFOLDED_HEIGHT, 0f),
                 prefs.getFloat(FOLDED_LONG, 0f));
-        return DuoTurns.pictureTurns(screenTurns, unfolded, book);
+        return DuoTurns.pictureTurns(screenTurns, innerPanel(c), book);
     }
 
     /** Where the screens' sizes are noted (pictureTurns). */
@@ -97,6 +107,6 @@ final class DuoDisplay {
      * a quarter turn more with the inner panel shown, which is mounted so from the device.
      */
     static int deviceTurns(Context c, int pictureTurns) {
-        return onUnfoldedScreen(c) ? (pictureTurns + 1) & 3 : pictureTurns;
+        return innerPanel(c) ? (pictureTurns + 1) & 3 : pictureTurns;
     }
 }

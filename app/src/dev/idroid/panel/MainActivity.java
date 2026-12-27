@@ -1345,7 +1345,7 @@ public class MainActivity extends Activity {
 
     private void tellDuoHinge() {
         if (link == null) return;
-        boolean inner = DuoDisplay.onUnfoldedScreen(this);
+        boolean inner = DuoDisplay.innerPanel(this);
         link.hinge(duoHinge != null ? duoHinge.told(inner) : inner ? 180f : 0f, inner);
     }
 

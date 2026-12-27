@@ -52,5 +52,15 @@ public final class DuoTurnsTest {
         if (DuoTurns.pictureTurns(0, true, mixFold4) != 3) throw new AssertionError("MIX Fold 4 book");
         // Turned a quarter from that (rotation 1): the device on its side, the picture upright.
         if (DuoTurns.pictureTurns(1, true, mixFold4) != 0) throw new AssertionError("MIX Fold 4 turned");
+
+        // A Galaxy Z Fold8 (1848 x 2448 unfolded, 1248 x 1972 folded): a book at rotation 270; its
+        // unfolded screen held upright shows the outer panel, lying wide the inner one.
+        int fold8 = DuoTurns.bookTurns(1848 / 403f, 2448 / 403f, 1972 / 428f);
+        if (fold8 != 3) throw new AssertionError("Galaxy Z Fold8: " + fold8);
+        if (!DuoTurns.unfoldedScreen(1848, 403f, 420) || DuoTurns.unfoldedScreen(1248, 428f, 420))
+            throw new AssertionError("Galaxy Z Fold8's screens");
+        if (DuoTurns.innerPanel(true, 1848, 2448)) throw new AssertionError("unfolded, upright");
+        if (!DuoTurns.innerPanel(true, 2448, 1848)) throw new AssertionError("unfolded, wide");
+        if (DuoTurns.innerPanel(false, 1972, 1248)) throw new AssertionError("folded, wide");
     }
 }
